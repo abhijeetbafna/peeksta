@@ -1,5 +1,5 @@
 /* ==========================================================================
-   PEEKSTA LANDING PAGE — SLACK-INSPIRED (slack.design.md)
+   PEEKSTA LANDING PAGE — SLACK-INSPIRED + PREMIUM UI CRAFT
    ========================================================================== */
 
 .sl-landing {
@@ -14,13 +14,19 @@
   padding: 0 24px;
 }
 
-/* --- Header / Nav --- */
+/* --- Scroll-Aware Sticky Header --- */
 .sl-nav {
   position: sticky;
   top: 0;
-  z-index: 40;
-  background-color: var(--sl-canvas);
+  z-index: var(--z-sticky);
+  background-color: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--sl-hairline);
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.sl-nav.is-scrolled {
+  box-shadow: 0 4px 20px rgba(29, 29, 29, 0.06);
 }
 
 .sl-nav-inner {
@@ -37,6 +43,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
+  font-family: var(--sl-font-display);
   font-size: 20px;
   font-weight: 800;
   letter-spacing: -0.02em;
@@ -51,59 +58,28 @@
 .sl-nav-links {
   display: flex;
   align-items: center;
-  gap: 28px;
+  gap: 24px;
 }
 
-.sl-nav-link {
+.sl-nav-link,
+.sl-nav-link-btn {
   color: var(--sl-ink);
   font-size: 15px;
   font-weight: 600;
   text-decoration: none;
-}
-
-.sl-nav-link:hover {
-  color: var(--sl-link-blue);
-  text-decoration: none;
-}
-
-.sl-nav-link-btn {
   background: none;
   border: none;
-  padding: 0;
-  color: var(--sl-ink);
-  font-size: 15px;
-  font-weight: 600;
+  padding: 6px 4px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
   cursor: pointer;
 }
 
+.sl-nav-link:hover,
 .sl-nav-link-btn:hover {
   color: var(--sl-link-blue);
-}
-
-.sl-inline-link-btn {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--sl-link-blue);
-  font-size: inherit;
-  font-weight: 600;
-  cursor: pointer;
-  text-decoration: underline;
-}
-
-.sl-footer-link-btn {
-  background: none;
-  border: none;
-  padding: 0;
-  color: var(--sl-on-primary);
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.sl-footer-link-btn:hover {
-  color: var(--sl-on-aubergine-mute);
-  text-decoration: underline;
+  text-decoration: none;
 }
 
 .sl-nav-actions {
@@ -112,12 +88,12 @@
   gap: 12px;
 }
 
-/* --- Hero Band (Clean Cream Canvas) --- */
+/* --- Hero Band --- */
 .sl-hero {
   position: relative;
-  overflow: hidden;
   background-color: var(--sl-canvas-cream);
-  padding: 72px 0 80px;
+  padding: 72px 0 84px;
+  border-bottom: 1px solid var(--sl-hairline);
 }
 
 .sl-hero-grid {
@@ -136,17 +112,16 @@
   padding: 6px 14px;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.96px;
-  text-transform: uppercase;
+  letter-spacing: 0.4px;
   margin-bottom: 20px;
 }
 
 .sl-hero-title {
   margin: 0 0 20px;
-  font-size: clamp(40px, 5vw, 64px);
-  font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: -0.768px;
+  font-size: clamp(38px, 4.8vw, 60px);
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
   color: var(--sl-ink);
 }
 
@@ -170,25 +145,37 @@
   color: var(--sl-ink-mute);
 }
 
-.sl-hero-note a {
+.sl-inline-link-btn {
+  background: none;
+  border: none;
+  padding: 2px 0;
   color: var(--sl-link-blue);
+  font-size: inherit;
   font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
 }
 
-/* --- Floating Product Mockup Card --- */
+.sl-inline-link-btn:hover {
+  color: var(--sl-link-hover);
+}
+
+/* --- Interactive Floating Product Preview Card --- */
 .sl-mockup {
   background-color: var(--sl-canvas);
+  border: 1px solid var(--sl-hairline);
   border-radius: var(--sl-radius-xl);
   padding: 24px;
-  box-shadow: 0 20px 50px rgba(29, 29, 29, 0.1);
+  box-shadow: 0 18px 44px rgba(29, 29, 29, 0.08);
 }
 
 .sl-mockup-bar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-bottom: 16px;
-  margin-bottom: 20px;
+  gap: 12px;
+  padding-bottom: 14px;
+  margin-bottom: 16px;
   border-bottom: 1px solid var(--sl-hairline);
 }
 
@@ -198,20 +185,34 @@
   color: var(--sl-ink);
 }
 
-.sl-mockup-badge {
-  background-color: var(--sl-canvas-lavender);
-  color: var(--sl-primary);
+.sl-mockup-tabs {
+  display: flex;
+  gap: 6px;
+}
+
+.sl-mockup-tab {
+  background: transparent;
+  border: 1px solid var(--sl-hairline);
   border-radius: var(--sl-radius-pill);
-  padding: 4px 12px;
+  color: var(--sl-ink-mute);
+  padding: 5px 12px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
+  cursor: pointer;
+  min-height: 28px;
+}
+
+.sl-mockup-tab.is-active {
+  background-color: var(--sl-primary);
+  border-color: var(--sl-primary);
+  color: var(--sl-on-primary);
 }
 
 .sl-mockup-metrics {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 14px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .sl-mockup-metric {
@@ -221,8 +222,9 @@
 }
 
 .sl-mockup-metric-val {
+  font-family: var(--sl-font-display);
   font-size: 28px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--sl-primary);
   line-height: 1.1;
   margin-bottom: 4px;
@@ -283,10 +285,10 @@
 }
 
 .sl-stat-num {
-  font-size: 50px;
-  font-weight: 700;
+  font-size: 48px;
+  font-weight: 800;
   line-height: 1.12;
-  letter-spacing: -0.6px;
+  letter-spacing: -0.02em;
   color: var(--sl-primary);
   margin-bottom: 8px;
 }
@@ -317,10 +319,10 @@
 
 .sl-section-title {
   margin: 0 0 12px;
-  font-size: 32px;
-  font-weight: 700;
-  line-height: 1.25;
-  letter-spacing: -0.256px;
+  font-size: clamp(26px, 3vw, 34px);
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
   color: var(--sl-ink);
 }
 
@@ -338,6 +340,7 @@
 
 .sl-feature-card {
   background-color: var(--sl-canvas-cream);
+  border: 1px solid var(--sl-hairline);
   border-radius: var(--sl-radius-xl);
   padding: 32px;
 }
@@ -356,6 +359,26 @@
   color: var(--sl-ink-mute);
 }
 
+/* --- Dimensional Hover (Hardware-accelerated, pointer-fine & reduced-motion safe) --- */
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .sl-btn,
+  .sl-stat-card,
+  .sl-feature-card,
+  .sl-mockup {
+    transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, background-color 0.18s ease;
+  }
+
+  .sl-btn:hover {
+    transform: translateY(-1px);
+  }
+
+  .sl-stat-card:hover,
+  .sl-feature-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 26px rgba(29, 29, 29, 0.06);
+  }
+}
+
 /* --- Footer (Aubergine Band) --- */
 .sl-footer {
   background-color: var(--sl-surface-aubergine);
@@ -372,6 +395,7 @@
 }
 
 .sl-footer-brand {
+  font-family: var(--sl-font-display);
   font-size: 20px;
   font-weight: 800;
   color: var(--sl-on-primary);
@@ -390,14 +414,26 @@
   gap: 24px;
 }
 
-.sl-footer-links a {
+.sl-footer-links a,
+.sl-footer-link-btn {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  min-height: 32px;
   color: var(--sl-on-primary);
   font-size: 14px;
   font-weight: 600;
+  cursor: pointer;
 }
 
-.sl-footer-links a:hover {
+.sl-footer-links a:hover,
+.sl-footer-link-btn:hover {
   color: var(--sl-on-aubergine-mute);
+  text-decoration: underline;
+}
+
+.sl-footer :focus-visible {
+  outline-color: var(--sl-on-primary);
 }
 
 @media (max-width: 900px) {

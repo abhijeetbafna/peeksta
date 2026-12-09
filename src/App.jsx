@@ -2406,7 +2406,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="floating-toast">
+        <div className="floating-toast" role="status" aria-live="polite">
           <IconZap size={14} />
           <span>{toastMessage}</span>
         </div>

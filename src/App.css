@@ -1386,4 +1386,9 @@
   background: var(--sl-primary-press);
 }
 
+.bento-shell .bento-sidebar :focus-visible {
+  outline: 2px solid var(--sl-on-primary);
+  outline-offset: 2px;
+}
+
 

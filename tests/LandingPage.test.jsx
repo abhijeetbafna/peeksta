@@ -45,4 +45,14 @@ describe('LandingPage', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Security Policy/i }));
     expect(screen.getByText(/Vulnerability Disclosure/i)).toBeInTheDocument();
   });
+
+  it('switches interactive hero preview tabs between Audience, DMs, and Security', () => {
+    render(<LandingPage onEnter={() => {}} onDemo={() => {}} />);
+
+    expect(screen.getByText('Mutual Connections')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'DMs' }));
+    expect(screen.getByText('Top Thread Messages')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'Security' }));
+    expect(screen.getByText('Privacy Health')).toBeInTheDocument();
+  });
 });

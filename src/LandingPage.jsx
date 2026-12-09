@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import './LandingPage.css';
 import LegalPolicyModal from './LegalPolicyModal.jsx';
 
@@ -10,8 +10,49 @@ const PeekstaMark = () => (
   </svg>
 );
 
+const PREVIEW_VIEWS = {
+  reciprocity: {
+    metrics: [
+      { value: '1,284', label: 'Mutual Connections' },
+      { value: '142', label: 'Non-Followers' }
+    ],
+    rows: [
+      { handle: '@design_weekly', tag: 'Mutual' },
+      { handle: '@studio_archive', tag: 'VIP Whitelist' }
+    ]
+  },
+  dms: {
+    metrics: [
+      { value: '1,420', label: 'Top Thread Messages' },
+      { value: '14m', label: 'Median Reply Speed' }
+    ],
+    rows: [
+      { handle: '@alexperez', tag: 'Active Streak' },
+      { handle: '@sarah_adams', tag: 'Voice Notes' }
+    ]
+  },
+  security: {
+    metrics: [
+      { value: '94%', label: 'Privacy Health' },
+      { value: '2FA', label: 'Verified Active' }
+    ],
+    rows: [
+      { handle: 'Local IndexedDB', tag: 'Zero Uploads' },
+      { handle: 'Exported ZIP', tag: 'In-Memory Only' }
+    ]
+  }
+};
+
 export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo }) {
   const [policyTab, setPolicyTab] = useState(null);
+  const [previewTab, setPreviewTab] = useState('reciprocity');
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => setIsScrolled(window.scrollY > 12);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleEnter = () => {
     const fn = onEnter || onEnterApp;
@@ -23,9 +64,11 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
     if (fn) fn();
   };
 
+  const activePreview = PREVIEW_VIEWS[previewTab];
+
   return (
     <div className="sl-landing">
-      <header className="sl-nav" role="banner">
+      <header className={`sl-nav ${isScrolled ? 'is-scrolled' : ''}`} role="banner">
         <div className="sl-nav-inner">
           <a href="#top" className="sl-brand">
             <PeekstaMark />
@@ -108,30 +151,43 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
               </p>
             </div>
 
-            <div className="sl-mockup" aria-label="Sample workspace preview">
+            <div className="sl-mockup" aria-label="Interactive workspace preview">
               <div className="sl-mockup-bar">
-                <span className="sl-mockup-title">Workspace Overview</span>
-                <span className="sl-mockup-badge">Local-First</span>
+                <span className="sl-mockup-title">Workspace Preview</span>
+                <div className="sl-mockup-tabs" role="tablist" aria-label="Preview modules">
+                  {[
+                    { id: 'reciprocity', label: 'Audience' },
+                    { id: 'dms', label: 'DMs' },
+                    { id: 'security', label: 'Security' }
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={previewTab === tab.id}
+                      className={`sl-mockup-tab ${previewTab === tab.id ? 'is-active' : ''}`}
+                      onClick={() => setPreviewTab(tab.id)}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
               </div>
               <div className="sl-mockup-metrics">
-                <div className="sl-mockup-metric">
-                  <div className="sl-mockup-metric-val">1,284</div>
-                  <div className="sl-mockup-metric-lbl">Mutual Connections</div>
-                </div>
-                <div className="sl-mockup-metric">
-                  <div className="sl-mockup-metric-val">94%</div>
-                  <div className="sl-mockup-metric-lbl">Privacy Health</div>
-                </div>
+                {activePreview.metrics.map((m) => (
+                  <div key={m.label} className="sl-mockup-metric">
+                    <div className="sl-mockup-metric-val">{m.value}</div>
+                    <div className="sl-mockup-metric-lbl">{m.label}</div>
+                  </div>
+                ))}
               </div>
               <div className="sl-mockup-rows">
-                <div className="sl-mockup-row">
-                  <span className="sl-mockup-handle">@design_weekly</span>
-                  <span className="sl-mockup-tag">Mutual</span>
-                </div>
-                <div className="sl-mockup-row">
-                  <span className="sl-mockup-handle">@studio_archive</span>
-                  <span className="sl-mockup-tag">VIP Whitelist</span>
-                </div>
+                {activePreview.rows.map((r) => (
+                  <div key={r.handle} className="sl-mockup-row">
+                    <span className="sl-mockup-handle">{r.handle}</span>
+                    <span className="sl-mockup-tag">{r.tag}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
