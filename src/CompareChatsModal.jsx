@@ -86,13 +86,17 @@ export default function CompareChatsModal({ isOpen, onClose, threads = [], isDar
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Compare Chats"
       onClick={onClose}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       style={{
         position: 'fixed',
         inset: 0,
         background: 'rgba(0,0,0,0.75)',
         backdropFilter: 'blur(8px)',
-        zIndex: 3000,
+        zIndex: 'var(--z-modal)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -119,16 +123,18 @@ export default function CompareChatsModal({ isOpen, onClose, threads = [], isDar
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'linear-gradient(135deg, rgba(225, 48, 108, 0.12), rgba(131, 58, 180, 0.12))'
+            background: palette.cardInnerBg
           }}
         >
           <div>
-            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: palette.textPrimary }}>⚖️ Compare Chats</h3>
+            <h3 style={{ margin: 0, fontSize: '16px', fontWeight: 800, color: palette.textPrimary }}>Compare Chats</h3>
             <div style={{ fontSize: '11.5px', color: palette.textSecondary, marginTop: '2px' }}>
               Side-by-side stats for any two conversations{ownerName ? ` · you are “${ownerName}”` : ''}
             </div>
           </div>
           <button
+            type="button"
+            aria-label="Close compare chats"
             onClick={onClose}
             style={{
               background: palette.cardInnerBg,
@@ -195,7 +201,7 @@ export default function CompareChatsModal({ isOpen, onClose, threads = [], isDar
                       }}
                     >
                       {val === null || val === undefined ? 'N/A' : row.fmt(val, a)}
-                      {wins ? ' 🏆' : ''}
+                      {wins ? ' (Lead)' : ''}
                     </div>
                   );
                   return (

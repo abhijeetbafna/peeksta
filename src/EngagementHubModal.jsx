@@ -37,7 +37,14 @@ export default function EngagementHubModal({
   });
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Engagement and DM Interaction Studio"
+      onClick={onClose}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+    >
       <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '720px' }}>
         {/* Header */}
         <div className="modal-header">
@@ -50,7 +57,7 @@ export default function EngagementHubModal({
               <div className="modal-subtitle">Analyze chat conversations, top liked creators, and silent mutual friends</div>
             </div>
           </div>
-          <button className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button type="button" aria-label="Close engagement studio" className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <IconClose size={14} />
           </button>
         </div>
@@ -90,10 +97,19 @@ export default function EngagementHubModal({
                     <div
                       key={`${thread.threadKey}-${idx}`}
                       className="bento-user-row"
+                      role="button"
+                      tabIndex={0}
                       style={{ cursor: 'pointer' }}
                       onClick={() => {
                         onClose();
                         if (onOpenChat) onOpenChat(thread.threadKey);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          onClose();
+                          if (onOpenChat) onOpenChat(thread.threadKey);
+                        }
                       }}
                     >
                       <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>

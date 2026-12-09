@@ -251,7 +251,9 @@ const parseHashtags = (dataStr) => {
       }
     };
     traverse(parsed);
-  } catch (e) {}
+  } catch (e) {
+    console.warn('Failed to parse hashtags JSON:', e);
+  }
   return Array.from(tags);
 };
 
@@ -474,7 +476,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
       { username: 'sarah_adams', name: 'Sarah Adams' },
       { username: 'david_kim', name: 'David Kim' },
       { username: 'emilyrose', name: 'Emily Rose' },
-      { username: 'john_doe_99', name: 'John Doe' },
+      { username: 'alex_rivera_99', name: 'Alex Rivera' },
       { username: 'sophia_w', name: 'Sophia Walker' },
       { username: 'mike_t', name: 'Mike Thompson' }
     ];
@@ -492,8 +494,8 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
         timestamp: Date.now() - 86400000 * 2,
         formattedTime: '10:14 AM',
         formattedDate: 'Sep 29, 2026',
-        content: 'Hey! Loved your latest post on the redesign launch 🚀',
-        reactions: [{ reaction: '❤️', actor: 'You' }]
+        content: 'Hey! Loved your latest post on the redesign launch',
+        reactions: [{ reaction: 'Like', actor: 'You' }]
       },
       {
         id: 'demo_2',
@@ -510,9 +512,9 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
         timestamp: Date.now() - 86400000 + 3600000,
         formattedTime: '2:30 PM',
         formattedDate: 'Sep 30, 2026',
-        content: 'Sent you a voice note with feedback on the bento layout 🎙️',
+        content: 'Sent you a voice note with feedback on the bento layout',
         audioFiles: [{ uri: 'demo_voice_note.mp4' }],
-        reactions: [{ reaction: '👍', actor: 'You' }]
+        reactions: [{ reaction: 'Like', actor: 'You' }]
       },
       {
         id: 'demo_4',
@@ -541,8 +543,8 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
         timestamp: Date.now() - 86400000 * 3 + 300000,
         formattedTime: '6:25 PM',
         formattedDate: 'Sep 28, 2026',
-        content: 'Yes! 10 AM at the usual spot ☕',
-        reactions: [{ reaction: '🙌', actor: 'Sarah Adams' }]
+        content: 'Yes! 10 AM at the usual spot',
+        reactions: [{ reaction: 'Praise', actor: 'Sarah Adams' }]
       }
     ];
 
@@ -554,7 +556,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
         formattedTime: '11:00 AM',
         formattedDate: 'Sep 26, 2026',
         content: 'Welcome everyone to the Design Community group chat!',
-        reactions: [{ reaction: '🎉', actor: 'Emily Rose' }]
+        reactions: [{ reaction: 'Celebrate', actor: 'Emily Rose' }]
       },
       {
         id: 'c_2',
@@ -733,7 +735,9 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             if (thread && thread.messageCount > 0) {
               extractedDMs.push(thread);
             }
-          } catch (e) {}
+          } catch (e) {
+            console.warn('Skipping unreadable DM thread:', relativePath, e);
+          }
           continue;
         }
 
@@ -743,7 +747,9 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             const content = await loadedZip.files[relativePath].async('string');
             const likes = parseLikedPosts(content);
             if (likes.length) extractedLikes = likes;
-          } catch (e) {}
+          } catch (e) {
+            console.warn('Skipping unreadable liked posts:', relativePath, e);
+          }
         }
 
         const content = await loadedZip.files[relativePath].async('string');
@@ -1194,16 +1200,26 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
   return (
     <div className="bento-shell">
       {/* Mobile Sidebar Overlay */}
-      <div 
+      <div
         className={`sidebar-overlay ${sidebarOpen ? 'active' : ''}`}
+        role="button"
+        tabIndex={0}
+        aria-label="Close sidebar"
         onClick={() => setSidebarOpen(false)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); setSidebarOpen(false); } }}
       />
 
       {/* --- Bento Sidebar --- */}
       <aside className={`bento-sidebar ${sidebarOpen ? 'mobile-open' : ''}`}>
         {/* Brand */}
         <div className="bento-brand">
-          <div className="brand-identity" onClick={() => { setActiveTab('overview'); setSidebarOpen(false); }}>
+          <div
+            className="brand-identity"
+            role="button"
+            tabIndex={0}
+            onClick={() => { setActiveTab('overview'); setSidebarOpen(false); }}
+            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('overview'); setSidebarOpen(false); } }}
+          >
             <div className="brand-logo-gem">
               {/* Peeksta logo: circle ring + center dot (Instagram-style) */}
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
@@ -1371,7 +1387,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
           >
             <div className="nav-item-content">
               <span className="nav-item-icon"><IconSearch size={15} /></span>
-              <span>Profile Inspector 🔍</span>
+              <span>Profile Inspector</span>
             </div>
           </button>
 
@@ -1393,7 +1409,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             <span>AI Network Engine</span>
           </div>
           <p className="card-pro-desc">
-            🔒 Everything is processed on your device. Nothing is uploaded to any server.
+            Everything is processed on your device. Nothing is uploaded to any server.
           </p>
           {hasData ? (
             <button
@@ -1573,7 +1589,9 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             </button>
 
             {/* Notification Bell with indicator */}
-            <div
+            <button
+              type="button"
+              aria-label="Workspace status"
               style={{
                 width: '32px',
                 height: '32px',
@@ -1587,7 +1605,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
                 position: 'relative',
                 cursor: 'pointer'
               }}
-              onClick={() => showToast("AI Engine: All systems synchronized.")}
+              onClick={() => showToast("Workspace: All local engines ready.")}
             >
               <IconBell size={15} />
               <span
@@ -1601,7 +1619,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
                   background: 'var(--bento-accent)'
                 }}
               />
-            </div>
+            </button>
           </div>
         </header>
 
@@ -1697,7 +1715,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
                   textAlign: 'center'
                 }}
               >
-                <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'linear-gradient(135deg, #C13584, #833AB4)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
+                <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'var(--sl-primary)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
                   <IconMessage size={20} />
                 </div>
                 <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--bento-text-main)', marginBottom: '4px' }}>
@@ -1708,7 +1726,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
                 </p>
                 <button
                   className="bento-btn bento-btn-primary"
-                  style={{ width: '100%', background: 'linear-gradient(135deg, #C13584, #833AB4)', marginBottom: '8px' }}
+                  style={{ width: '100%', background: 'var(--sl-primary)', marginBottom: '8px' }}
                   onClick={() => document.getElementById('dm-upload-input-card')?.click()}
                 >
                   <IconUpload size={14} />
@@ -1746,6 +1764,9 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             {/* Universal Dropzone */}
             <div
               className={`bento-dropzone ${isDragging ? 'dragging' : ''}`}
+              role="button"
+              tabIndex={0}
+              aria-label="Drop or select Instagram ZIP or JSON files"
               onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
               onDragLeave={() => setIsDragging(false)}
               onDrop={async (e) => {
@@ -1761,6 +1782,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
                 }
               }}
               onClick={() => document.getElementById('bento-file-input')?.click()}
+              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.getElementById('bento-file-input')?.click(); } }}
             >
               <div style={{ color: 'var(--bento-accent)', marginBottom: '8px' }}>
                 <IconUpload size={32} />
@@ -1858,7 +1880,10 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
               {/* Tile 2: Non-Followers */}
               <div
                 className="bento-card metric-bento-card"
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveTab('not_following_back')}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('not_following_back'); } }}
               >
                 <div className="metric-bento-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1895,7 +1920,10 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
               {/* Tile 3: Mutual Connections Bento */}
               <div
                 className="bento-card metric-bento-card"
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveTab('mutuals')}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('mutuals'); } }}
               >
                 <div className="metric-bento-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1932,7 +1960,10 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
               {/* Tile 4: VIP Whitelist Bento */}
               <div
                 className="bento-card metric-bento-card"
+                role="button"
+                tabIndex={0}
                 onClick={() => setActiveTab('whitelist')}
+                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('whitelist'); } }}
               >
                 <div className="metric-bento-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -2139,10 +2170,19 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
                         <div
                           key={idx}
                           className="dm-thread-item"
+                          role="button"
+                          tabIndex={0}
                           style={{ cursor: 'pointer' }}
                           onClick={() => {
                             setSelectedChatThreadKey(t.threadKey);
                             setActiveTab('dms');
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedChatThreadKey(t.threadKey);
+                              setActiveTab('dms');
+                            }
                           }}
                         >
                           <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--bento-text-main)' }}>

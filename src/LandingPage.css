@@ -112,15 +112,11 @@
   gap: 12px;
 }
 
-/* --- Hero Band (Cream + Pastel-Mesh Wash) --- */
+/* --- Hero Band (Clean Cream Canvas) --- */
 .sl-hero {
   position: relative;
   overflow: hidden;
   background-color: var(--sl-canvas-cream);
-  background-image:
-    radial-gradient(at 15% 20%, rgba(255, 206, 179, 0.55) 0px, transparent 50%),
-    radial-gradient(at 85% 15%, rgba(226, 204, 245, 0.6) 0px, transparent 52%),
-    radial-gradient(at 55% 85%, rgba(196, 224, 210, 0.5) 0px, transparent 50%);
   padding: 72px 0 80px;
 }
 

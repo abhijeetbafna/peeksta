@@ -51,8 +51,16 @@
   --sl-space-huge: 28px;
 
   /* --- Typography --- */
-  --sl-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --sl-font-sans: 'DM Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --sl-font-display: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   --sl-font-mono: 'JetBrains Mono', monospace;
+
+  /* --- Z-Index Scale --- */
+  --z-sticky: 40;
+  --z-sidebar: 50;
+  --z-overlay: 100;
+  --z-modal: 200;
+  --z-toast: 300;
 
   /* --- Legacy variable aliases (mapped to Slack tokens so all views stay cohesive) --- */
   --bento-bg: var(--sl-canvas-cream);
@@ -121,6 +129,10 @@ body {
   line-height: 1.55;
   color: var(--sl-ink);
   background-color: var(--sl-canvas);
+}
+
+h1, h2, h3, .sl-hero-title, .sl-section-title, .sl-stat-num {
+  font-family: var(--sl-font-display);
 }
 
 a {
@@ -322,66 +334,4 @@ textarea {
   border-top: 1px solid var(--sl-hairline);
   display: flex;
   justify-content: flex-end;
-}
-
-/* ==========================================================================
-   SLACK-INSPIRED WORKSPACE OVERRIDES (for App.css sidebar & cards)
-   ========================================================================== */
-.bento-sidebar {
-  background-color: var(--sl-surface-aubergine) !important;
-  border-color: var(--sl-primary-deep) !important;
-  color: var(--sl-on-primary) !important;
-}
-
-.bento-brand {
-  border-bottom-color: rgba(255, 255, 255, 0.14) !important;
-}
-
-.brand-logo-gem {
-  background: var(--sl-primary-press) !important;
-  box-shadow: none !important;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-}
-
-.brand-app-name {
-  color: var(--sl-on-primary) !important;
-}
-
-.brand-subtext,
-.nav-section-label {
-  color: var(--sl-on-aubergine-mute) !important;
-}
-
-.nav-item-btn {
-  color: var(--sl-on-primary) !important;
-}
-
-.nav-item-btn:hover {
-  background-color: var(--sl-primary-press) !important;
-  color: var(--sl-on-primary) !important;
-}
-
-.nav-item-btn.active {
-  background-color: var(--sl-on-primary) !important;
-  color: var(--sl-primary) !important;
-  font-weight: 700 !important;
-}
-
-.nav-item-btn.active .nav-item-icon {
-  color: var(--sl-primary) !important;
-}
-
-.sidebar-close-btn {
-  color: var(--sl-on-primary) !important;
-}
-
-.bento-btn-primary {
-  background: var(--sl-primary) !important;
-  color: var(--sl-on-primary) !important;
-  border-radius: var(--sl-radius-pill) !important;
-  box-shadow: none !important;
-}
-
-.bento-btn-primary:hover {
-  background: var(--sl-primary-press) !important;
 }

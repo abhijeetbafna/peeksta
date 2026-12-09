@@ -11,8 +11,8 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
 
   const themes = {
     instagram: {
-      name: 'Instagram Classic',
-      bg: 'linear-gradient(135deg, #833AB4 0%, #FD1D1D 45%, #F77737 80%, #E1306C 100%)',
+      name: 'Aubergine Classic',
+      bg: '#4a154b',
       cardBg: 'rgba(0, 0, 0, 0.35)',
       accent: '#FFF',
       text: '#FFF',
@@ -64,21 +64,21 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
     maxStreakDays
   } = analytics;
 
-  const topEmoji = topEmojisCombined && topEmojisCombined[0] ? topEmojisCombined[0][0] : '💬';
+  const topEmoji = topEmojisCombined && topEmojisCombined[0] ? topEmojisCombined[0][0] : '-';
   const topWord = topKeywords && topKeywords[0] ? topKeywords[0][0] : 'Chat';
 
   // Copy text summary to clipboard
   const handleCopySummary = () => {
-    const text = `✨ Peeksta Chat Recap for ${activeThread.title} ✨\n\n` +
-      `💬 Total Messages: ${totalMsgs.toLocaleString()}\n` +
-      `🔥 Day Streak: ${maxStreakDays} Days\n` +
-      `📅 Active Days: ${uniqueActiveDays}\n` +
-      `📊 Message Split: ${meName} (${mePct}%) vs ${partnerName} (${partnerPct}%)\n` +
-      `⚡ Avg Reply Speed: ${meName} (${avgResponseTimeMe}) | ${partnerName} (${avgResponseTimePartner})\n` +
-      `⏰ Peak Hour: ${peakHourStr}\n` +
-      `📅 Peak Day: ${peakDayStr}\n` +
-      `😍 Top Emoji: ${topEmoji}\n` +
-      `🔤 Favorite Word: "${topWord}"\n\n` +
+    const text = `Peeksta Chat Recap for ${activeThread.title}\n\n` +
+      `Total Messages: ${totalMsgs.toLocaleString()}\n` +
+      `Day Streak: ${maxStreakDays} Days\n` +
+      `Active Days: ${uniqueActiveDays}\n` +
+      `Message Split: ${meName} (${mePct}%) vs ${partnerName} (${partnerPct}%)\n` +
+      `Avg Reply Speed: ${meName} (${avgResponseTimeMe}) | ${partnerName} (${avgResponseTimePartner})\n` +
+      `Peak Hour: ${peakHourStr}\n` +
+      `Peak Day: ${peakDayStr}\n` +
+      `Top Emoji: ${topEmoji}\n` +
+      `Favorite Word: "${topWord}"\n\n` +
       `Generated with Peeksta Instagram Analyzer`;
 
     navigator.clipboard.writeText(text);
@@ -182,10 +182,10 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
       ctx.fillText(label, x + w / 2, y + 115);
     };
 
-    drawStatBox(140, 600, 380, 150, '🔥', `${maxStreakDays} Days`, 'Longest Streak');
-    drawStatBox(560, 600, 380, 150, '📅', `${uniqueActiveDays}`, 'Active Days');
-    drawStatBox(140, 780, 380, 150, '⏰', peakHourStr, 'Peak Hour');
-    drawStatBox(560, 780, 380, 150, '📅', peakDayStr, 'Peak Day');
+    drawStatBox(140, 600, 380, 150, '', `${maxStreakDays} Days`, 'Longest Streak');
+    drawStatBox(560, 600, 380, 150, '', `${uniqueActiveDays}`, 'Active Days');
+    drawStatBox(140, 780, 380, 150, '', peakHourStr, 'Peak Hour');
+    drawStatBox(560, 780, 380, 150, '', peakDayStr, 'Peak Day');
 
     // Message Share Ratio Box
     ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
@@ -197,7 +197,7 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`💬 Message Volume Split`, 180, 1025);
+    ctx.fillText('Message Volume Split', 180, 1025);
 
     // Names & Percentages
     ctx.font = 'bold 28px sans-serif';
@@ -232,7 +232,7 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
     ctx.fillStyle = '#FFFFFF';
     ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`⚡ Avg Reply Speed`, 180, 1280);
+    ctx.fillText('Avg Reply Speed', 180, 1280);
 
     ctx.font = 'bold 34px sans-serif';
     ctx.fillStyle = '#FFF';
@@ -241,7 +241,7 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
 
     // Top Emoji & Top Word Box
     drawStatBox(140, 1430, 380, 150, topEmoji, 'Top Emoji', 'Most Used');
-    drawStatBox(560, 1430, 380, 150, '🔤', `"${topWord}"`, 'Top Keyword');
+    drawStatBox(560, 1430, 380, 150, '', `"${topWord}"`, 'Top Keyword');
 
     // Footer Watermark
     ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
@@ -259,6 +259,10 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Chat Recap and Story Card"
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       style={{
         position: 'fixed',
         top: 0,
@@ -267,7 +271,7 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
         bottom: 0,
         background: 'rgba(0, 0, 0, 0.85)',
         backdropFilter: 'blur(12px)',
-        zIndex: 9999,
+        zIndex: 'var(--z-modal)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -295,7 +299,6 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
         {/* Modal Header */}
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '20px' }}>✨</span>
             <div>
               <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#FFF', margin: 0 }}>
                 Chat Recap & Story Card
@@ -307,6 +310,8 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
           </div>
 
           <button
+            type="button"
+            aria-label="Close chat recap"
             onClick={onClose}
             style={{
               background: '#262626',
@@ -412,19 +417,19 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
           {/* 2x2 Highlights Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
             <div style={{ background: theme.cardBg, padding: '12px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div style={{ fontSize: '16px', fontWeight: 800 }}>🔥 {maxStreakDays} Days</div>
+              <div style={{ fontSize: '16px', fontWeight: 800 }}>{maxStreakDays} Days</div>
               <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase', marginTop: '2px' }}>Day Streak</div>
             </div>
             <div style={{ background: theme.cardBg, padding: '12px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div style={{ fontSize: '16px', fontWeight: 800 }}>📅 {uniqueActiveDays} Days</div>
+              <div style={{ fontSize: '16px', fontWeight: 800 }}>{uniqueActiveDays} Days</div>
               <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase', marginTop: '2px' }}>Active Days</div>
             </div>
             <div style={{ background: theme.cardBg, padding: '12px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div style={{ fontSize: '14px', fontWeight: 800 }}>⏰ {peakHourStr}</div>
+              <div style={{ fontSize: '14px', fontWeight: 800 }}>{peakHourStr}</div>
               <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase', marginTop: '2px' }}>Peak Hour</div>
             </div>
             <div style={{ background: theme.cardBg, padding: '12px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div style={{ fontSize: '14px', fontWeight: 800 }}>📅 {peakDayStr}</div>
+              <div style={{ fontSize: '14px', fontWeight: 800 }}>{peakDayStr}</div>
               <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase', marginTop: '2px' }}>Peak Day</div>
             </div>
           </div>
@@ -455,9 +460,9 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
             onClick={handleDownloadPNG}
             style={{
               padding: '12px',
-              borderRadius: '14px',
+              borderRadius: '90px',
               border: 'none',
-              background: 'linear-gradient(135deg, #E1306C, #833AB4)',
+              background: 'var(--sl-primary)',
               color: '#FFF',
               fontSize: '13px',
               fontWeight: 700,

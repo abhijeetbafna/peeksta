@@ -139,7 +139,14 @@ export default function TimeMachineModal({
     : [];
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Time-Machine and Historical Diff"
+      onClick={onClose}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+    >
       <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '820px' }}>
         {/* Modal Header */}
         <div className="modal-header">
@@ -152,7 +159,7 @@ export default function TimeMachineModal({
               <div className="modal-subtitle">Compare archive snapshots to trace exact unfollowers over time</div>
             </div>
           </div>
-          <button className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button type="button" aria-label="Close time machine" className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <IconClose size={14} />
           </button>
         </div>
@@ -257,7 +264,10 @@ export default function TimeMachineModal({
                     {/* Lost Followers */}
                     <div
                       className={`diff-stat-card ${diffCategory === 'lost' ? 'active' : ''}`}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setDiffCategory('lost')}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiffCategory('lost'); } }}
                       style={{ cursor: 'pointer', padding: '12px', borderRadius: 'var(--bento-radius-md)', background: diffCategory === 'lost' ? 'var(--bento-card-subtle)' : 'var(--bento-card-bg)', border: `1px solid ${diffCategory === 'lost' ? 'var(--bento-rose)' : 'var(--bento-border)'}` }}
                     >
                       <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--bento-rose)', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -275,7 +285,10 @@ export default function TimeMachineModal({
                     {/* Gained Followers */}
                     <div
                       className={`diff-stat-card ${diffCategory === 'gained' ? 'active' : ''}`}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setDiffCategory('gained')}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiffCategory('gained'); } }}
                       style={{ cursor: 'pointer', padding: '12px', borderRadius: 'var(--bento-radius-md)', background: diffCategory === 'gained' ? 'var(--bento-card-subtle)' : 'var(--bento-card-bg)', border: `1px solid ${diffCategory === 'gained' ? 'var(--bento-accent)' : 'var(--bento-border)'}` }}
                     >
                       <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--bento-accent)', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -293,7 +306,10 @@ export default function TimeMachineModal({
                     {/* Unfollowed By You */}
                     <div
                       className={`diff-stat-card ${diffCategory === 'unfollowed' ? 'active' : ''}`}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setDiffCategory('unfollowed')}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiffCategory('unfollowed'); } }}
                       style={{ cursor: 'pointer', padding: '12px', borderRadius: 'var(--bento-radius-md)', background: diffCategory === 'unfollowed' ? 'var(--bento-card-subtle)' : 'var(--bento-card-bg)', border: `1px solid ${diffCategory === 'unfollowed' ? 'var(--bento-accent)' : 'var(--bento-border)'}` }}
                     >
                       <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--bento-text-main)', display: 'flex', alignItems: 'center', gap: '4px' }}>
@@ -311,7 +327,10 @@ export default function TimeMachineModal({
                     {/* New Following */}
                     <div
                       className={`diff-stat-card ${diffCategory === 'new' ? 'active' : ''}`}
+                      role="button"
+                      tabIndex={0}
                       onClick={() => setDiffCategory('new')}
+                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiffCategory('new'); } }}
                       style={{ cursor: 'pointer', padding: '12px', borderRadius: 'var(--bento-radius-md)', background: diffCategory === 'new' ? 'var(--bento-card-subtle)' : 'var(--bento-card-bg)', border: `1px solid ${diffCategory === 'new' ? 'var(--bento-accent)' : 'var(--bento-border)'}` }}
                     >
                       <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--bento-accent)', display: 'flex', alignItems: 'center', gap: '4px' }}>

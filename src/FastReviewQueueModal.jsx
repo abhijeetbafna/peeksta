@@ -82,7 +82,14 @@ export default function FastReviewQueueModal({
   const progressPercent = accounts.length > 0 ? Math.round((reviewedSet.size / accounts.length) * 100) : 0;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Fast Review Queue"
+      onClick={onClose}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+    >
       <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '580px' }}>
         {/* Header */}
         <div className="modal-header">
@@ -95,7 +102,7 @@ export default function FastReviewQueueModal({
               <div className="modal-subtitle">Keyboard-driven triage for non-followers</div>
             </div>
           </div>
-          <button className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button type="button" aria-label="Close fast review queue" className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <IconClose size={14} />
           </button>
         </div>

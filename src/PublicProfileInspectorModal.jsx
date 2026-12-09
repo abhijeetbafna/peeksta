@@ -77,6 +77,10 @@ export default function PublicProfileInspectorModal({
 
   return (
     <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Instagram Profile Inspector"
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
       style={{
         position: 'fixed',
         top: 0,
@@ -84,7 +88,7 @@ export default function PublicProfileInspectorModal({
         right: 0,
         bottom: 0,
         background: palette.overlayBg,
-        zIndex: 99999,
+        zIndex: 'var(--z-modal)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -116,16 +120,17 @@ export default function PublicProfileInspectorModal({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            background: 'linear-gradient(135deg, rgba(225, 48, 108, 0.12), rgba(131, 58, 180, 0.12))'
+            background: palette.cardInnerBg
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '20px' }}>🔍</span>
             <h3 style={{ fontSize: '17px', fontWeight: 800, color: palette.textPrimary, margin: 0 }}>
               Instagram Profile Inspector
             </h3>
           </div>
           <button
+            type="button"
+            aria-label="Close profile inspector"
             onClick={onClose}
             style={{
               background: palette.cardInnerBg,
@@ -179,15 +184,14 @@ export default function PublicProfileInspectorModal({
             <button
               type="submit"
               style={{
-                background: 'linear-gradient(135deg, #E1306C, #833AB4)',
+                background: 'var(--sl-primary)',
                 border: 'none',
                 color: '#FFF',
-                borderRadius: '14px',
+                borderRadius: '90px',
                 padding: '0 20px',
                 fontSize: '13px',
                 fontWeight: 700,
-                cursor: 'pointer',
-                boxShadow: '0 4px 14px rgba(225, 48, 108, 0.4)'
+                cursor: 'pointer'
               }}
             >
               Inspect
@@ -214,7 +218,7 @@ export default function PublicProfileInspectorModal({
                 left: 0,
                 right: 0,
                 height: '4px',
-                background: 'linear-gradient(90deg, #F58529, #DD2A7B, #833AB4, #515BD4)'
+                background: 'var(--sl-primary)'
               }}
             />
 
@@ -224,7 +228,7 @@ export default function PublicProfileInspectorModal({
                 style={{
                   padding: '3px',
                   borderRadius: '50%',
-                  background: 'linear-gradient(135deg, #E1306C, #833AB4)'
+                  background: 'var(--sl-primary)'
                 }}
               >
                 <UserAvatar username={currentHandle} title={currentHandle} size={84} isDark={isDark} />
@@ -274,7 +278,7 @@ export default function PublicProfileInspectorModal({
                 target="_blank"
                 rel="noreferrer"
                 style={{
-                  background: 'linear-gradient(135deg, #E1306C, #833AB4)',
+                  background: 'var(--sl-primary)',
                   color: '#FFF',
                   padding: '10px 14px',
                   borderRadius: '12px',
@@ -345,8 +349,8 @@ export default function PublicProfileInspectorModal({
           {matchedThread ? (
             <div
               style={{
-                background: 'linear-gradient(135deg, rgba(225, 48, 108, 0.1) 0%, rgba(131, 58, 180, 0.1) 100%)',
-                border: '1px solid rgba(225, 48, 108, 0.3)',
+                background: palette.cardInnerBg,
+                border: `1px solid ${palette.border}`,
                 borderRadius: '16px',
                 padding: '18px 20px',
                 display: 'flex',
@@ -398,13 +402,13 @@ export default function PublicProfileInspectorModal({
                 textAlign: 'center'
               }}
             >
-              💬 No DM history found for <strong>@{currentHandle}</strong> in uploaded archives. Use "Open Profile" button above to view public profile on Instagram.
+              No DM history found for <strong>@{currentHandle}</strong> in uploaded archives. Use "Open Profile" button above to view public profile on Instagram.
             </div>
           )}
 
           {/* Privacy Note */}
           <div style={{ fontSize: '11px', color: palette.textSecondary, lineHeight: '1.4', textAlign: 'center', opacity: 0.8 }}>
-            🔒 <strong>Privacy Note:</strong> Profile previews and links inspect publicly available handles. Instagram server-side privacy policies enforce authorization controls for private accounts.
+            <strong>Privacy Note:</strong> Profile previews and links inspect publicly available handles. Instagram server-side privacy policies enforce authorization controls for private accounts.
           </div>
 
         </div>

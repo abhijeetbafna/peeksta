@@ -713,7 +713,9 @@ export function parseLikedPosts(contentStr) {
         likersMap.set(handle, (likersMap.get(handle) || 0) + 1);
       }
     }
-  } catch (err) {}
+  } catch (err) {
+    console.warn('Failed to parse liked posts JSON:', err);
+  }
 
   return Array.from(likersMap.entries())
     .map(([username, count]) => ({ username, count }))

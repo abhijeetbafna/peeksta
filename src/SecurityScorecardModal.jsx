@@ -17,7 +17,14 @@ export default function SecurityScorecardModal({
   const { score, grade, gradeColor, findings, recommendations } = securityData;
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
+    <div
+      className="modal-overlay"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Security and Privacy Health Scorecard"
+      onClick={onClose}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+    >
       <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '640px' }}>
         {/* Header */}
         <div className="modal-header">
@@ -30,7 +37,7 @@ export default function SecurityScorecardModal({
               <div className="modal-subtitle">Audit of account security, 2FA status, and data exposure</div>
             </div>
           </div>
-          <button className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+          <button type="button" aria-label="Close security scorecard" className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <IconClose size={14} />
           </button>
         </div>

@@ -78,14 +78,14 @@
   width: 28px;
   height: 28px;
   border-radius: 8px;
-  background: linear-gradient(135deg, #F77737 0%, #E1306C 40%, #833AB4 75%, #5851DB 100%);
+  background: var(--sl-primary-press);
   color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
   font-weight: 800;
-  box-shadow: 0 2px 8px rgba(227, 64, 128, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 .brand-text-wrap {
@@ -1032,7 +1032,7 @@
   position: fixed;
   bottom: 20px;
   right: 20px;
-  z-index: 1100;
+  z-index: var(--z-toast);
   background: #111827;
   color: #FFFFFF;
   padding: 10px 16px;
@@ -1059,7 +1059,7 @@
   background: rgba(17, 24, 39, 0.6);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  z-index: 1000;
+  z-index: var(--z-modal);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1332,4 +1332,58 @@
   max-width: 380px;
   margin: 0 auto;
 }
+
+/* ==========================================================================
+   SLACK-INSPIRED WORKSPACE THEME
+   ========================================================================== */
+.bento-shell .bento-sidebar {
+  background-color: var(--sl-surface-aubergine);
+  border-color: var(--sl-primary-deep);
+  color: var(--sl-on-primary);
+}
+
+.bento-shell .bento-brand {
+  border-bottom-color: rgba(255, 255, 255, 0.14);
+}
+
+.bento-shell .brand-app-name,
+.bento-shell .sidebar-close-btn {
+  color: var(--sl-on-primary);
+}
+
+.bento-shell .brand-subtext,
+.bento-shell .nav-section-label {
+  color: var(--sl-on-aubergine-mute);
+}
+
+.bento-shell .nav-item-btn {
+  color: var(--sl-on-primary);
+}
+
+.bento-shell .nav-item-btn:hover {
+  background-color: var(--sl-primary-press);
+  color: var(--sl-on-primary);
+}
+
+.bento-shell .nav-item-btn.active {
+  background-color: var(--sl-on-primary);
+  color: var(--sl-primary);
+  font-weight: 700;
+}
+
+.bento-shell .nav-item-btn.active .nav-item-icon {
+  color: var(--sl-primary);
+}
+
+.bento-shell .bento-btn-primary {
+  background: var(--sl-primary);
+  color: var(--sl-on-primary);
+  border-radius: var(--sl-radius-pill);
+  box-shadow: none;
+}
+
+.bento-shell .bento-btn-primary:hover {
+  background: var(--sl-primary-press);
+}
+
 
