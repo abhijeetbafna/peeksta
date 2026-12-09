@@ -88,11 +88,11 @@ export function UserAvatar({ username, title, size = 38, style = {}, isDark = tr
             width: '100%',
             height: '100%',
             borderRadius: '50%',
-            background: isDark ? '#1A1A1A' : '#E5E7EB',
+            background: isDark ? 'var(--chat-dark-surface)' : 'var(--sl-hairline)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            color: isDark ? '#FFF' : '#111827',
+            color: isDark ? 'var(--sl-on-primary)' : 'var(--sl-ink)',
             fontWeight: 700,
             fontSize: `${Math.max(10, Math.floor(size * 0.35))}px`
           }}
@@ -107,10 +107,10 @@ export function UserAvatar({ username, title, size = 38, style = {}, isDark = tr
 // MediaVaultView Component: Displays a dedicated gallery grid for photos, videos, reels, and a voice notes playlist
 export function MediaVaultView({ thread, mediaUrls, setPreviewImage, handleToggleAudio, playingAudioId, colors, isDark = true }) {
   const palette = colors || {
-    cardBg: isDark ? '#141414' : '#FFFFFF',
-    cardInnerBg: isDark ? '#1F1F1F' : '#F3F4F6',
-    textPrimary: isDark ? '#FFFFFF' : '#111827',
-    textSecondary: isDark ? '#8E8E8E' : '#6B7280',
+    cardBg: isDark ? 'var(--chat-dark-surface)' : 'var(--sl-on-primary)',
+    cardInnerBg: isDark ? 'var(--chat-dark-elev)' : 'var(--sl-canvas-cream)',
+    textPrimary: isDark ? 'var(--sl-on-primary)' : 'var(--sl-ink)',
+    textSecondary: isDark ? 'var(--chat-dark-muted)' : 'var(--sl-ink-mute)',
     border: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'
   };
 
@@ -136,7 +136,7 @@ export function MediaVaultView({ thread, mediaUrls, setPreviewImage, handleToggl
       >
         <div>
           <h3 style={{ fontSize: '18px', fontWeight: 700, color: palette.textPrimary, margin: '0 0 4px 0' }}>
-            🖼️ Media & Voice Notes Vault
+            Media & Voice Notes Vault
           </h3>
           <p style={{ fontSize: '12.5px', color: palette.textSecondary, margin: 0 }}>
             Centralized gallery of all photos ({thread?.photosCount || 0}), voice notes ({thread?.audioCount || 0}), and shared reels ({thread?.reelsCount || 0}) in <strong>{thread?.title}</strong>
@@ -147,7 +147,7 @@ export function MediaVaultView({ thread, mediaUrls, setPreviewImage, handleToggl
       {/* Photo Gallery Grid */}
       <div style={{ background: palette.cardBg, border: `1px solid ${palette.border}`, borderRadius: '16px', padding: '20px' }}>
         <h4 style={{ fontSize: '14px', fontWeight: 700, color: palette.textPrimary, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span>📷</span> Photo Gallery ({photosList.length} messages)
+          Photo Gallery ({photosList.length} messages)
         </h4>
         {photosList.length > 0 ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(130px, 1fr))', gap: '10px' }}>
@@ -174,7 +174,7 @@ export function MediaVaultView({ thread, mediaUrls, setPreviewImage, handleToggl
                     ) : (
                       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: palette.textSecondary, fontSize: '10.5px', padding: '8px', textAlign: 'center' }}>
                         <IconImage size={24} style={{ color: 'var(--sl-primary)', marginBottom: '4px' }} />
-                        <span>📷 Photo</span>
+                        <span>Photo</span>
                         <span style={{ fontSize: '9px', opacity: 0.7 }}>{m.formattedDate}</span>
                       </div>
                     )}
@@ -191,7 +191,7 @@ export function MediaVaultView({ thread, mediaUrls, setPreviewImage, handleToggl
       {/* Shared Reels Vault */}
       <div style={{ background: palette.cardBg, border: `1px solid ${palette.border}`, borderRadius: '16px', padding: '20px' }}>
         <h4 style={{ fontSize: '14px', fontWeight: 700, color: palette.textPrimary, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span>🎬</span> Shared Instagram Reels & Posts ({reelsList.length})
+          Shared Instagram Reels & Posts ({reelsList.length})
         </h4>
         {reelsList.length > 0 ? (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '10px' }}>
@@ -207,13 +207,13 @@ export function MediaVaultView({ thread, mediaUrls, setPreviewImage, handleToggl
                 }}
               >
                 <div style={{ fontWeight: 700, color: 'var(--sl-primary)', marginBottom: '4px' }}>
-                  🎬 Shared by {m.sender}
+                  Shared by {m.sender}
                 </div>
                 <div style={{ color: palette.textPrimary, overflow: 'hidden', textOverflow: 'ellipsis', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', marginBottom: '6px' }}>
                   {m.share?.shareText || m.share?.link || m.content}
                 </div>
                 {m.share?.link && (
-                  <a href={m.share.link} target="_blank" rel="noreferrer" style={{ color: '#3B82F6', fontSize: '11px', fontWeight: 600 }}>
+                  <a href={m.share.link} target="_blank" rel="noreferrer" style={{ color: 'var(--sl-link-blue)', fontSize: '11px', fontWeight: 600 }}>
                     Open on Instagram →
                   </a>
                 )}
@@ -231,7 +231,7 @@ export function MediaVaultView({ thread, mediaUrls, setPreviewImage, handleToggl
       {/* Voice Notes Playlist */}
       <div style={{ background: palette.cardBg, border: `1px solid ${palette.border}`, borderRadius: '16px', padding: '20px' }}>
         <h4 style={{ fontSize: '14px', fontWeight: 700, color: palette.textPrimary, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-          <span>🎵</span> Voice Notes Playlist ({audioList.length} messages)
+          Voice Notes Playlist ({audioList.length} messages)
         </h4>
         {audioList.length > 0 ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
@@ -261,7 +261,7 @@ export function MediaVaultView({ thread, mediaUrls, setPreviewImage, handleToggl
                         borderRadius: '50%',
                         background: isPlaying ? 'var(--sl-primary-press)' : 'var(--sl-primary)',
                         border: 'none',
-                        color: '#FFF',
+                        color: 'var(--sl-on-primary)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -305,7 +305,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
       const { toPng } = await import('html-to-image');
       const dataUrl = await toPng(exportRef.current, {
         pixelRatio: 2,
-        backgroundColor: isDark ? '#000000' : '#FFFFFF',
+        backgroundColor: isDark ? 'var(--sl-hairline-strong)' : 'var(--sl-on-primary)',
         filter: (node) => !(node.dataset && node.dataset.exportIgnore === 'true')
       });
       const a = document.createElement('a');
@@ -322,10 +322,10 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
   };
 
   const palette = colors || {
-    cardBg: isDark ? '#141414' : '#FFFFFF',
-    cardInnerBg: isDark ? '#1F1F1F' : '#F3F4F6',
-    textPrimary: isDark ? '#FFFFFF' : '#111827',
-    textSecondary: isDark ? '#8E8E8E' : '#6B7280',
+    cardBg: isDark ? 'var(--chat-dark-surface)' : 'var(--sl-on-primary)',
+    cardInnerBg: isDark ? 'var(--chat-dark-elev)' : 'var(--sl-canvas-cream)',
+    textPrimary: isDark ? 'var(--sl-on-primary)' : 'var(--sl-ink)',
+    textSecondary: isDark ? 'var(--chat-dark-muted)' : 'var(--sl-ink-mute)',
     border: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)'
   };
 
@@ -421,7 +421,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
       >
         <div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' }}>
-            <span style={{ fontSize: '18px' }}>📊</span>
+            
             <h3 style={{ fontSize: '18px', fontWeight: 700, color: palette.textPrimary, margin: 0 }}>
               Conversation Insights
             </h3>
@@ -451,7 +451,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
             }}
             title="Download these insights as a PNG image"
           >
-            {isExporting ? '⏳ Generating…' : '🖼️ Download PNG'}
+            {isExporting ? 'Generating…' : 'Download PNG'}
           </button>
           {onOpenRecap && (
             <button
@@ -459,7 +459,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
               style={{
                 background: 'var(--sl-primary)',
                 border: 'none',
-                color: '#FFF',
+                color: 'var(--sl-on-primary)',
                 padding: '10px 16px',
                 borderRadius: '12px',
                 fontSize: '12px',
@@ -471,7 +471,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
                 boxShadow: '0 4px 14px rgba(225, 48, 108, 0.4)'
               }}
             >
-              ✨ Story Recap Card
+              Story Recap Card
             </button>
           )}
 
@@ -484,7 +484,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
               textAlign: 'center'
             }}
           >
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--sl-primary)' }}>{maxStreakDays} 🔥</div>
+            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--sl-primary)' }}>{maxStreakDays}</div>
             <div style={{ fontSize: '10px', color: palette.textSecondary, textTransform: 'uppercase', fontWeight: 700 }}>Day Streak</div>
           </div>
           <div
@@ -496,7 +496,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
               textAlign: 'center'
             }}
           >
-            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--sl-primary-press)' }}>{uniqueActiveDays} 📅</div>
+            <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--sl-primary-press)' }}>{uniqueActiveDays}</div>
             <div style={{ fontSize: '10px', color: palette.textSecondary, textTransform: 'uppercase', fontWeight: 700 }}>Active Days</div>
           </div>
         </div>
@@ -546,7 +546,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
         >
           <div>
             <div style={{ fontSize: '11px', color: 'var(--sl-primary)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>🚀</span> First Conversation Date
+              First Conversation Date
             </div>
             <div style={{ fontSize: '17px', fontWeight: 800, color: palette.textPrimary }}>
               {firstMsgDate}
@@ -594,13 +594,13 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
           }}
         >
           <div>
-            <div style={{ fontSize: '11px', color: '#F59E0B', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>🔥</span> Record Peak Day
+            <div style={{ fontSize: '11px', color: 'var(--bento-amber)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              Record Peak Day
             </div>
             <div style={{ fontSize: '17px', fontWeight: 800, color: palette.textPrimary }}>
               {peakDateStr}
             </div>
-            <div style={{ fontSize: '11.5px', color: '#F59E0B', marginTop: '2px', fontWeight: 600 }}>
+            <div style={{ fontSize: '11.5px', color: 'var(--bento-amber)', marginTop: '2px', fontWeight: 600 }}>
               {peakDateCount} messages sent in 24 hours
             </div>
           </div>
@@ -614,7 +614,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
                 borderRadius: '10px',
                 border: '1px solid rgba(245, 158, 11, 0.4)',
                 background: 'rgba(245, 158, 11, 0.12)',
-                color: '#D97706',
+                color: 'var(--bento-amber)',
                 fontSize: '12px',
                 fontWeight: 700,
                 cursor: 'pointer',
@@ -625,7 +625,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
                 transition: 'all 0.2s ease'
               }}
             >
-              <span>⚡ Jump to Peak Date</span>
+              <span>Jump to Peak Date</span>
             </button>
           )}
         </div>
@@ -644,7 +644,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
         >
           <div>
             <div style={{ fontSize: '11px', color: 'var(--sl-primary-press)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.5px', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>📌</span> Latest Conversation Date
+              Latest Conversation Date
             </div>
             <div style={{ fontSize: '17px', fontWeight: 800, color: palette.textPrimary }}>
               {lastMsgDate}
@@ -694,7 +694,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
           }}
         >
           <div style={{ fontSize: '13px', fontWeight: 700, color: palette.textPrimary, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>💬</span> Message Volume & Length Analysis
+            Message Volume & Length Analysis
           </div>
 
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12.5px', marginBottom: '8px' }}>
@@ -735,10 +735,10 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
 
           <div style={{ fontSize: '11.5px', color: palette.textSecondary, marginTop: '12px', textAlign: 'center', fontWeight: 500 }}>
             {avgWordsMe > avgWordsPartner
-              ? `📝 ${meName} writes ${Math.round(((avgWordsMe - avgWordsPartner) / (avgWordsPartner || 1)) * 100)}% longer texts on average.`
+              ? `${meName} writes ${Math.round(((avgWordsMe - avgWordsPartner) / (avgWordsPartner || 1)) * 100)}% longer texts on average.`
               : avgWordsPartner > avgWordsMe
-              ? `📝 ${partnerName} writes ${Math.round(((avgWordsPartner - avgWordsMe) / (avgWordsMe || 1)) * 100)}% longer texts on average.`
-              : '📝 Both participants send equally detailed messages!'}
+              ? `${partnerName} writes ${Math.round(((avgWordsPartner - avgWordsMe) / (avgWordsMe || 1)) * 100)}% longer texts on average.`
+              : 'Both participants send equally detailed messages!'}
           </div>
         </div>
 
@@ -756,7 +756,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
         >
           <div>
             <div style={{ fontSize: '13px', fontWeight: 700, color: palette.textPrimary, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>⚡</span> Reply Speed & Dynamics
+              Reply Speed & Dynamics
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '12px', marginBottom: '16px' }}>
@@ -778,8 +778,8 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
             {/* Late Night & Conversation Starters with Explicit Name Tags */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '10px' }}>
               <div style={{ background: palette.cardInnerBg, borderRadius: '12px', padding: '12px' }}>
-                <div style={{ fontSize: '10.5px', color: palette.textSecondary, fontWeight: 600, marginBottom: '4px' }}>🌙 Late Night (12–6 AM)</div>
-                <div style={{ fontSize: '15px', fontWeight: 800, color: '#F59E0B' }}>
+                <div style={{ fontSize: '10.5px', color: palette.textSecondary, fontWeight: 600, marginBottom: '4px' }}>Late Night (12–6 AM)</div>
+                <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--bento-amber)' }}>
                   {lateNightTotal} <span style={{ fontSize: '11px', color: palette.textSecondary, fontWeight: 400 }}>msgs</span>
                 </div>
                 <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
@@ -793,8 +793,8 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
               </div>
 
               <div style={{ background: palette.cardInnerBg, borderRadius: '12px', padding: '12px' }}>
-                <div style={{ fontSize: '10.5px', color: palette.textSecondary, fontWeight: 600, marginBottom: '4px' }}>💬 Chat Starters (&gt;4h break)</div>
-                <div style={{ fontSize: '15px', fontWeight: 800, color: '#10B981' }}>
+                <div style={{ fontSize: '10.5px', color: palette.textSecondary, fontWeight: 600, marginBottom: '4px' }}>Chat Starters (&gt;4h break)</div>
+                <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--sl-success)' }}>
                   {initiationsMe + initiationsPartner} <span style={{ fontSize: '11px', color: palette.textSecondary, fontWeight: 400 }}>starts</span>
                 </div>
                 <div style={{ display: 'flex', gap: '6px', marginTop: '6px', flexWrap: 'wrap' }}>
@@ -844,7 +844,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
                   style={{
                     flex: 1,
                     height: `${Math.max(hPct, 6)}%`,
-                    background: isPeak ? 'linear-gradient(to top, var(--sl-primary), #FD1D1D)' : palette.cardInnerBg,
+                    background: isPeak ? 'var(--sl-primary)' : palette.cardInnerBg,
                     borderRadius: '3px 3px 0 0',
                     transition: 'all 0.2s ease'
                   }}
@@ -872,7 +872,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
             <div style={{ fontSize: '13px', fontWeight: 700, color: palette.textPrimary, display: 'flex', alignItems: 'center', gap: '6px' }}>
-              <span>📅</span> Activity by Day of Week
+              Activity by Day of Week
             </div>
             <span style={{ fontSize: '10.5px', color: 'var(--sl-primary-press)', fontWeight: 700, background: 'rgba(131, 58, 180, 0.15)', padding: '2px 8px', borderRadius: '6px' }}>
               Peak: {peakDayStr}
@@ -918,7 +918,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
           }}
         >
           <div style={{ fontSize: '13px', fontWeight: 700, color: palette.textPrimary, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>😍</span> Top Emojis Exchanged
+            Top Emojis Exchanged
           </div>
 
           {topEmojisCombined.length > 0 ? (
@@ -956,7 +956,7 @@ export function ThreadAnalyticsView({ analytics, thread, onOpenRecap, onJumpToMe
           }}
         >
           <div style={{ fontSize: '13px', fontWeight: 700, color: palette.textPrimary, marginBottom: '14px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-            <span>🎬</span> Shared Media & Reels
+            Shared Media & Reels
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -1239,17 +1239,17 @@ export default function InstagramChatModal({
 
   const isDark = theme === 'dark';
   const colors = {
-    bg: isDark ? '#0B0B0E' : '#F4F5F7',
-    chatBg: isDark ? '#000000' : '#FFFFFF',
-    sidebarBg: isDark ? '#0D0D0D' : '#FAFAFA',
-    headerBg: isDark ? '#141414' : '#FFFFFF',
-    cardBg: isDark ? '#141414' : '#FFFFFF',
-    cardInnerBg: isDark ? '#1F1F1F' : '#E5E7EB',
-    textPrimary: isDark ? '#FFFFFF' : '#111827',
-    textSecondary: isDark ? '#8E8E8E' : '#6B7280',
+    bg: isDark ? 'var(--chat-dark-bg)' : 'var(--sl-canvas-cream)',
+    chatBg: isDark ? 'var(--sl-hairline-strong)' : 'var(--sl-on-primary)',
+    sidebarBg: isDark ? 'var(--chat-dark-bg)' : 'var(--sl-canvas)',
+    headerBg: isDark ? 'var(--chat-dark-surface)' : 'var(--sl-on-primary)',
+    cardBg: isDark ? 'var(--chat-dark-surface)' : 'var(--sl-on-primary)',
+    cardInnerBg: isDark ? 'var(--chat-dark-elev)' : 'var(--sl-hairline)',
+    textPrimary: isDark ? 'var(--sl-on-primary)' : 'var(--sl-ink)',
+    textSecondary: isDark ? 'var(--chat-dark-muted)' : 'var(--sl-ink-mute)',
     border: isDark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.08)',
-    incomingBubbleBg: isDark ? '#262626' : '#E5E7EB',
-    incomingBubbleText: isDark ? '#F5F5F5' : '#111827'
+    incomingBubbleBg: isDark ? 'var(--chat-dark-elev)' : 'var(--sl-hairline)',
+    incomingBubbleText: isDark ? 'var(--sl-canvas-cream)' : 'var(--sl-ink)'
   };
 
   const handleJumpToMessage = (msgId, dateStr = null) => {
@@ -1333,14 +1333,14 @@ export default function InstagramChatModal({
   <meta charset="UTF-8">
   <title>Chat Archive - ${activeThread.title}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #0b0b0e; color: #f5f5f5; margin: 0; padding: 24px; }
-    .header { max-width: 720px; margin: 0 auto 24px auto; padding: 24px; background: #141414; border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: var(--chat-dark-bg); color: var(--sl-canvas-cream); margin: 0; padding: 24px; }
+    .header { max-width: 720px; margin: 0 auto 24px auto; padding: 24px; background: var(--chat-dark-surface); border-radius: 16px; border: 1px solid rgba(255,255,255,0.1); }
     .header h1 { margin: 0 0 6px 0; color: var(--sl-primary); font-size: 22px; font-weight: 800; }
-    .header p { margin: 4px 0; color: #8e8e8e; font-size: 13px; }
+    .header p { margin: 4px 0; color: var(--chat-dark-muted); font-size: 13px; }
     .chat-container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
     .msg { display: flex; flex-direction: column; max-width: 78%; padding: 10px 16px; border-radius: 18px; font-size: 13.5px; line-height: 1.45; word-break: break-word; }
-    .owner { align-self: flex-end; background: var(--sl-primary); color: #fff; border-bottom-right-radius: 4px; }
-    .other { align-self: flex-start; background: #262626; color: #fff; border-bottom-left-radius: 4px; }
+    .owner { align-self: flex-end; background: var(--sl-primary); color: var(--sl-on-primary); border-bottom-right-radius: 4px; }
+    .other { align-self: flex-start; background: var(--chat-dark-elev); color: var(--sl-on-primary); border-bottom-left-radius: 4px; }
     .sender { font-size: 10.5px; font-weight: 700; opacity: 0.8; margin-bottom: 2px; }
     .time { font-size: 9.5px; opacity: 0.6; margin-top: 4px; text-align: right; }
     .badge { font-size: 11px; padding: 4px 8px; background: rgba(0,0,0,0.2); border-radius: 6px; margin-top: 4px; }
@@ -1546,8 +1546,8 @@ export default function InstagramChatModal({
           width: isInline ? '100%' : '100vw',
           height: isInline ? 'auto' : '100vh',
           minHeight: '100vh',
-          background: '#0B0B0E',
-          color: '#F5F5F5',
+          background: 'var(--chat-dark-bg)',
+          color: 'var(--sl-canvas-cream)',
           zIndex: isInline ? 1 : 2500,
           display: 'flex',
           flexDirection: 'column',
@@ -1578,7 +1578,7 @@ export default function InstagramChatModal({
                 style={{
                   background: 'rgba(255, 255, 255, 0.06)',
                   border: '1px solid rgba(255, 255, 255, 0.1)',
-                  color: '#E0E0E0',
+                  color: 'var(--sl-hairline)',
                   padding: '8px 14px',
                   borderRadius: '10px',
                   cursor: 'pointer',
@@ -1603,12 +1603,12 @@ export default function InstagramChatModal({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#FFF'
+                  color: 'var(--sl-on-primary)'
                 }}
               >
                 <IconMessage size={16} />
               </div>
-              <span style={{ fontSize: '15px', fontWeight: 700, color: '#FFF' }}>Instagram DM Studio</span>
+              <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--sl-on-primary)' }}>Instagram DM Studio</span>
             </div>
           </div>
 
@@ -1621,12 +1621,12 @@ export default function InstagramChatModal({
               borderRadius: '20px',
               background: 'rgba(34, 197, 94, 0.1)',
               border: '1px solid rgba(34, 197, 94, 0.2)',
-              color: '#4ADE80',
+              color: 'var(--sl-success)',
               fontSize: '12px',
               fontWeight: 600
             }}
           >
-            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#4ADE80' }}></span>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--sl-success)' }}></span>
             100% On-Device & Private
           </div>
         </header>
@@ -1677,7 +1677,7 @@ export default function InstagramChatModal({
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                color: '#FFF',
+                color: 'var(--sl-on-primary)',
                 position: 'relative',
                 boxShadow: 'var(--bento-shadow-card)'
               }}
@@ -1690,7 +1690,7 @@ export default function InstagramChatModal({
             style={{
               fontSize: '32px',
               fontWeight: 800,
-              color: '#FFF',
+              color: 'var(--sl-on-primary)',
               letterSpacing: '-0.5px',
               marginBottom: '10px'
             }}
@@ -1701,7 +1701,7 @@ export default function InstagramChatModal({
           <p
             style={{
               fontSize: '14px',
-              color: '#9E9EA0',
+              color: 'var(--chat-dark-muted)',
               maxWidth: '560px',
               lineHeight: '1.6',
               marginBottom: '28px'
@@ -1746,8 +1746,8 @@ export default function InstagramChatModal({
                 justifyContent: 'center',
                 padding: '12px 28px',
                 borderRadius: '14px',
-                background: 'linear-gradient(135deg, var(--sl-primary) 0%, #FD1D1D 50%, #F56040 100%)',
-                color: '#FFF',
+                background: 'var(--sl-primary)',
+                color: 'var(--sl-on-primary)',
                 fontWeight: 700,
                 fontSize: '14px',
                 marginBottom: '12px',
@@ -1758,11 +1758,11 @@ export default function InstagramChatModal({
               {isUploading ? 'Parsing Archive...' : 'Select ZIP or JSON File'}
             </div>
 
-            <div style={{ fontSize: '13px', color: '#A0A0A5', fontWeight: 500 }}>
+            <div style={{ fontSize: '13px', color: 'var(--chat-dark-muted)', fontWeight: 500 }}>
               or drop files directly into this studio
             </div>
 
-            <div style={{ fontSize: '11px', color: '#6E6E73', marginTop: '10px' }}>
+            <div style={{ fontSize: '11px', color: 'var(--sl-ink-mute)', marginTop: '10px' }}>
               Supports Instagram <code>messages.zip</code> archives & <code>message_1.json</code> files
             </div>
 
@@ -1797,9 +1797,9 @@ export default function InstagramChatModal({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                 <span style={{ background: 'rgba(225, 48, 108, 0.15)', color: 'var(--sl-primary)', width: '22px', height: '22px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700 }}>1</span>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#F0F0F0' }}>Instagram Settings</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--sl-hairline)' }}>Instagram Settings</span>
               </div>
-              <p style={{ fontSize: '12px', color: '#8E8E93', margin: 0, lineHeight: '1.4' }}>
+              <p style={{ fontSize: '12px', color: 'var(--chat-dark-muted)', margin: 0, lineHeight: '1.4' }}>
                 Go to <strong>Settings & Privacy &gt; Account Center &gt; Download your information</strong>
               </p>
             </div>
@@ -1814,9 +1814,9 @@ export default function InstagramChatModal({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                 <span style={{ background: 'rgba(225, 48, 108, 0.15)', color: 'var(--sl-primary)', width: '22px', height: '22px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700 }}>2</span>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#F0F0F0' }}>Choose JSON Format</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--sl-hairline)' }}>Choose JSON Format</span>
               </div>
-              <p style={{ fontSize: '12px', color: '#8E8E93', margin: 0, lineHeight: '1.4' }}>
+              <p style={{ fontSize: '12px', color: 'var(--chat-dark-muted)', margin: 0, lineHeight: '1.4' }}>
                 Select <strong>Messages</strong> only, set format to <strong>JSON</strong>, and request download.
               </p>
             </div>
@@ -1831,9 +1831,9 @@ export default function InstagramChatModal({
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '8px' }}>
                 <span style={{ background: 'rgba(225, 48, 108, 0.15)', color: 'var(--sl-primary)', width: '22px', height: '22px', borderRadius: '50%', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: '11px', fontWeight: 700 }}>3</span>
-                <span style={{ fontSize: '13px', fontWeight: 700, color: '#F0F0F0' }}>Drop Archive Here</span>
+                <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--sl-hairline)' }}>Drop Archive Here</span>
               </div>
-              <p style={{ fontSize: '12px', color: '#8E8E93', margin: 0, lineHeight: '1.4' }}>
+              <p style={{ fontSize: '12px', color: 'var(--chat-dark-muted)', margin: 0, lineHeight: '1.4' }}>
                 Drop the downloaded <code>messages.zip</code> or extracted <code>json</code> file to view.
               </p>
             </div>
@@ -2011,7 +2011,7 @@ export default function InstagramChatModal({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  color: '#FFF'
+                  color: 'var(--sl-on-primary)'
                 }}
               >
                 <IconMessage size={18} />
@@ -2031,9 +2031,9 @@ export default function InstagramChatModal({
                 <button
                   onClick={() => setShowCompareModal(true)}
                   style={{
-                    background: isDark ? '#262626' : '#E5E7EB',
+                    background: isDark ? 'var(--chat-dark-elev)' : 'var(--sl-hairline)',
                     border: `1px solid ${colors.border}`,
-                    color: isDark ? '#F5F5F5' : '#111827',
+                    color: isDark ? 'var(--sl-canvas-cream)' : 'var(--sl-ink)',
                     padding: '5px 9px',
                     borderRadius: '10px',
                     fontSize: '11px',
@@ -2050,7 +2050,7 @@ export default function InstagramChatModal({
                 style={{
                   background: 'var(--sl-primary)',
                   border: 'none',
-                  color: '#FFF',
+                  color: 'var(--sl-on-primary)',
                   padding: '5px 10px',
                   borderRadius: '10px',
                   fontSize: '11px',
@@ -2070,9 +2070,9 @@ export default function InstagramChatModal({
               <button
                 onClick={toggleTheme}
                 style={{
-                  background: isDark ? '#262626' : '#E5E7EB',
+                  background: isDark ? 'var(--chat-dark-elev)' : 'var(--sl-hairline)',
                   border: `1px solid ${colors.border}`,
-                  color: isDark ? '#F5F5F5' : '#111827',
+                  color: isDark ? 'var(--sl-canvas-cream)' : 'var(--sl-ink)',
                   padding: '5px 9px',
                   borderRadius: '10px',
                   fontSize: '11px',
@@ -2158,8 +2158,8 @@ export default function InstagramChatModal({
                       cursor: 'pointer',
                       marginBottom: '4px',
                       transition: 'all 0.15s ease',
-                      background: isSelected ? (isDark ? 'rgba(225, 48, 108, 0.16)' : '#FFF0F5') : 'transparent',
-                      border: isSelected ? (isDark ? '1px solid rgba(225, 48, 108, 0.35)' : '1px solid #FFD1DC') : '1px solid transparent'
+                      background: isSelected ? (isDark ? 'rgba(225, 48, 108, 0.16)' : 'var(--sl-canvas-lavender)') : 'transparent',
+                      border: isSelected ? (isDark ? '1px solid rgba(225, 48, 108, 0.35)' : '1px solid var(--sl-canvas-lavender)') : '1px solid transparent'
                     }}
                   >
                     {/* Avatar with live profile photo & IG gradient outline */}
@@ -2179,7 +2179,7 @@ export default function InstagramChatModal({
                           style={{
                             fontSize: '13.5px',
                             fontWeight: 700,
-                            color: isSelected ? (isDark ? '#FFF' : 'var(--sl-primary)') : colors.textPrimary,
+                            color: isSelected ? (isDark ? 'var(--sl-on-primary)' : 'var(--sl-primary)') : colors.textPrimary,
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                             whiteSpace: 'nowrap'
@@ -2238,7 +2238,7 @@ export default function InstagramChatModal({
                           </span>
                         )}
                         {thread.audioCount > 0 && (
-                          <span style={{ fontSize: '10px', color: '#10B981', display: 'flex', alignItems: 'center', gap: '2px' }}>
+                          <span style={{ fontSize: '10px', color: 'var(--sl-success)', display: 'flex', alignItems: 'center', gap: '2px' }}>
                             <IconMusic size={10} /> {thread.audioCount}
                           </span>
                         )}
@@ -2559,7 +2559,7 @@ export default function InstagramChatModal({
                       fontWeight: 600,
                       cursor: 'pointer',
                       background: filterType === 'all' ? 'var(--sl-primary)' : 'transparent',
-                      color: filterType === 'all' ? '#FFF' : colors.textSecondary
+                      color: filterType === 'all' ? 'var(--sl-on-primary)' : colors.textSecondary
                     }}
                   >
                     All ({activeThread.messageCount})
@@ -2577,7 +2577,7 @@ export default function InstagramChatModal({
                       alignItems: 'center',
                       gap: '4px',
                       background: filterType === 'media' ? 'var(--sl-primary)' : 'transparent',
-                      color: filterType === 'media' ? '#FFF' : colors.textSecondary
+                      color: filterType === 'media' ? 'var(--sl-on-primary)' : colors.textSecondary
                     }}
                   >
                     <IconImage size={11} /> Media ({(activeThread.photosCount || 0) + (activeThread.videosCount || 0)})
@@ -2595,7 +2595,7 @@ export default function InstagramChatModal({
                       alignItems: 'center',
                       gap: '4px',
                       background: filterType === 'reels' ? 'var(--sl-primary)' : 'transparent',
-                      color: filterType === 'reels' ? '#FFF' : colors.textSecondary
+                      color: filterType === 'reels' ? 'var(--sl-on-primary)' : colors.textSecondary
                     }}
                   >
                     <IconVideo size={11} /> Reels ({activeThread.reelsCount || 0})
@@ -2613,7 +2613,7 @@ export default function InstagramChatModal({
                       alignItems: 'center',
                       gap: '4px',
                       background: filterType === 'audio' ? 'var(--sl-primary)' : 'transparent',
-                      color: filterType === 'audio' ? '#FFF' : colors.textSecondary
+                      color: filterType === 'audio' ? 'var(--sl-on-primary)' : colors.textSecondary
                     }}
                   >
                     <IconMusic size={11} /> Audio ({activeThread.audioCount || 0})
@@ -2631,7 +2631,7 @@ export default function InstagramChatModal({
                       alignItems: 'center',
                       gap: '4px',
                       background: filterType === 'vault' ? 'var(--sl-primary)' : 'transparent',
-                      color: filterType === 'vault' ? '#FFF' : colors.textSecondary
+                      color: filterType === 'vault' ? 'var(--sl-on-primary)' : colors.textSecondary
                     }}
                   >
                     📦 Media Vault ({(activeThread.photosCount || 0) + (activeThread.reelsCount || 0) + (activeThread.audioCount || 0)})
@@ -2649,7 +2649,7 @@ export default function InstagramChatModal({
                       alignItems: 'center',
                       gap: '4px',
                       background: filterType === 'analytics' ? 'var(--sl-primary)' : 'transparent',
-                      color: filterType === 'analytics' ? '#FFF' : colors.textSecondary
+                      color: filterType === 'analytics' ? 'var(--sl-on-primary)' : colors.textSecondary
                     }}
                   >
                     <IconZap size={11} /> Analytics 📊
@@ -2669,7 +2669,7 @@ export default function InstagramChatModal({
                     alignItems: 'center',
                     gap: '4px',
                     background: 'var(--sl-primary)',
-                    color: '#FFF',
+                    color: 'var(--sl-on-primary)',
                     boxShadow: '0 2px 8px rgba(225, 48, 108, 0.4)',
                     whiteSpace: 'nowrap',
                     marginLeft: 'auto'
@@ -2988,7 +2988,7 @@ export default function InstagramChatModal({
                                   style={{
                                     background: colors.cardInnerBg,
                                     border: `1px solid ${colors.border}`,
-                                    color: '#3B82F6', // Blue link style matching user screenshot
+                                    color: 'var(--sl-link-blue)', // Blue link style matching user screenshot
                                     fontSize: '11px',
                                     fontWeight: 700,
                                     padding: '3px 10px',
@@ -3042,7 +3042,7 @@ export default function InstagramChatModal({
                                 background: isOwner
                                   ? 'var(--sl-primary)'
                                   : colors.incomingBubbleBg,
-                                color: isOwner ? '#FFFFFF' : colors.incomingBubbleText,
+                                color: isOwner ? 'var(--sl-on-primary)' : colors.incomingBubbleText,
                                 fontSize: '13.5px',
                                 lineHeight: '1.45',
                                 wordBreak: 'break-word',
@@ -3101,7 +3101,7 @@ export default function InstagramChatModal({
                                       rel="noreferrer"
                                       style={{
                                         fontSize: '11px',
-                                        color: isOwner ? '#FFF' : 'var(--sl-primary)',
+                                        color: isOwner ? 'var(--sl-on-primary)' : 'var(--sl-primary)',
                                         textDecoration: 'underline',
                                         display: 'inline-flex',
                                         alignItems: 'center',
@@ -3226,7 +3226,7 @@ export default function InstagramChatModal({
                                         borderRadius: '50%',
                                         background: isPlaying ? 'var(--sl-primary-press)' : 'var(--sl-primary)',
                                         border: 'none',
-                                        color: '#FFF',
+                                        color: 'var(--sl-on-primary)',
                                         display: 'flex',
                                         alignItems: 'center',
                                         justifyContent: 'center',
@@ -3245,7 +3245,7 @@ export default function InstagramChatModal({
                                             style={{
                                               flex: 1,
                                               height: `${h}%`,
-                                              background: isPlaying ? 'var(--sl-primary)' : (isDark ? '#A8A8A8' : '#9CA3AF'),
+                                              background: isPlaying ? 'var(--sl-primary)' : (isDark ? 'var(--chat-dark-muted)' : 'var(--chat-dark-muted)'),
                                               borderRadius: '2px',
                                               transition: 'all 0.2s ease'
                                             }}
@@ -3353,7 +3353,7 @@ export default function InstagramChatModal({
               </div>
             </>
           ) : (
-            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#8E8E8E' }}>
+            <div style={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--chat-dark-muted)' }}>
               Select a conversation to view messages
             </div>
           )}
@@ -3392,9 +3392,9 @@ export default function InstagramChatModal({
                 position: 'absolute',
                 top: '20px',
                 right: '20px',
-                background: '#262626',
+                background: 'var(--chat-dark-elev)',
                 border: 'none',
-                color: '#FFF',
+                color: 'var(--sl-on-primary)',
                 width: '40px',
                 height: '40px',
                 borderRadius: '50%',
@@ -3441,9 +3441,9 @@ export default function InstagramChatModal({
               position: 'absolute',
               top: '20px',
               right: '20px',
-              background: '#262626',
+              background: 'var(--chat-dark-elev)',
               border: 'none',
-              color: '#FFF',
+              color: 'var(--sl-on-primary)',
               width: '40px',
               height: '40px',
               borderRadius: '50%',
@@ -3497,8 +3497,8 @@ function HighlightSearchText({ text, query }) {
           <mark
             key={i}
             style={{
-              background: '#F9CE34',
-              color: '#000',
+              background: 'var(--bento-amber)',
+              color: 'var(--sl-hairline-strong)',
               padding: '0 2px',
               borderRadius: '3px',
               fontWeight: 700

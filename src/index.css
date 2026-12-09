@@ -62,6 +62,13 @@
   --z-modal: 200;
   --z-toast: 300;
 
+  /* --- Dark Chat Surface Tokens --- */
+  --chat-dark-bg: #0b0b0e;
+  --chat-dark-surface: #141414;
+  --chat-dark-elev: #262626;
+  --chat-dark-muted: #9e9ea0;
+  --chat-dark-border: #262626;
+
   /* --- Legacy variable aliases (mapped to Slack tokens so all views stay cohesive) --- */
   --bento-bg: var(--sl-canvas-cream);
   --bento-card: var(--sl-canvas);
