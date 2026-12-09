@@ -1,125 +1,207 @@
 /* ==========================================================================
-   PEEKSTA DESIGN SYSTEM
-   Instagram-inspired: Pink-Purple gradient, clean bento grid, warm canvas
+   PEEKSTA DESIGN SYSTEM — SLACK-INSPIRED (slack.design.md)
+   Chromatic monotheism: Aubergine #4a154b, cream #f4ede4, lavender #f9f0ff,
+   blue inline links #1264a3, Inter typography, 90px pill CTAs.
    ========================================================================== */
-
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap');
 
 :root {
-  /* --- Canvas & Surface Colors --- */
-  --bento-bg: #F4F5F7;
-  --bento-card: #FFFFFF;
-  --bento-card-subtle: #F9FAFB;
-  --bento-sidebar: #FFFFFF;
+  /* --- Brand & Chromatic Monotheism --- */
+  --sl-primary: #4a154b;
+  --sl-primary-deep: #481a54;
+  --sl-primary-press: #611f69;
+  --sl-primary-tint: #592466;
+  --sl-on-primary: #ffffff;
+  --sl-on-aubergine-mute: #d9bdde;
 
-  /* --- Brand & Accents (Peeksta: Instagram pink-purple) --- */
-  --bento-accent: #C13584;
-  --bento-accent-hover: #a02d6e;
-  --bento-accent-soft: #FDF0F8;
-  --bento-accent-border: #E8B4D8;
-  --bento-accent-glow: rgba(193, 53, 132, 0.2);
+  /* --- Ink & Links --- */
+  --sl-ink: #1d1d1d;
+  --sl-ink-mute: #696969;
+  --sl-link-blue: #1264a3;
+  --sl-link-hover: #3860be;
 
-  /* --- Secondary purple accent --- */
-  --bento-purple: #833AB4;
-  --bento-purple-soft: #F5EDFB;
-  --bento-purple-border: #CDA8E8;
+  /* --- Canvases & Surfaces --- */
+  --sl-canvas: #ffffff;
+  --sl-canvas-cream: #f4ede4;
+  --sl-canvas-lavender: #f9f0ff;
+  --sl-surface-elev: #ffffff;
+  --sl-surface-aubergine: #4a154b;
 
-  /* --- Semantic: positive/success kept as teal for clarity --- */
-  --bento-green: #10B981;
-  --bento-green-soft: #ECFDF5;
-  --bento-green-border: #A7F3D0;
+  /* --- Hairlines & Semantics --- */
+  --sl-hairline: #e6e6e6;
+  --sl-hairline-strong: #000000;
+  --sl-error: #cc4117;
+  --sl-success: #007a5a;
 
-  /* --- Neutral Slate & Obsidian Typography --- */
-  --bento-text-main: #111827;
-  --bento-text-muted: #6B7280;
-  --bento-text-light: #9CA3AF;
-  --bento-text-white: #FFFFFF;
+  /* --- Radii --- */
+  --sl-radius-xs: 2px;
+  --sl-radius-sm: 4px;
+  --sl-radius-md: 8px;
+  --sl-radius-lg: 12px;
+  --sl-radius-xl: 16px;
+  --sl-radius-xxl: 48px;
+  --sl-radius-pill: 90px;
 
-  /* --- Semantic Status Badges --- */
-  --bento-rose: #EF4444;
-  --bento-rose-soft: #FEF2F2;
-  --bento-rose-border: #FECACA;
-
-  --bento-amber: #F59E0B;
-  --bento-amber-soft: #FFFBEB;
-  --bento-amber-border: #FDE68A;
-
-  --bento-blue: #3B82F6;
-  --bento-blue-soft: #EFF6FF;
-  --bento-blue-border: #BFDBFE;
-
-  /* --- Borders & Hairlines --- */
-  --bento-border: rgba(0, 0, 0, 0.07);
-  --bento-border-subtle: rgba(0, 0, 0, 0.04);
-  --bento-border-active: rgba(193, 53, 132, 0.4);
-
-  /* --- Bento Shadows & Depth --- */
-  --bento-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.04);
-  --bento-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.02), 0 8px 24px -4px rgba(0, 0, 0, 0.04);
-  --bento-shadow-hover: 0 12px 32px -4px rgba(0, 0, 0, 0.08), 0 2px 6px rgba(0, 0, 0, 0.02);
-  --bento-shadow-modal: 0 24px 64px -8px rgba(0, 0, 0, 0.16);
-
-  /* --- Continuous Bento Radii --- */
-  --bento-radius-sm: 10px;
-  --bento-radius-md: 14px;
-  --bento-radius-lg: 18px;
-  --bento-radius-xl: 22px;
-  --bento-radius-2xl: 28px;
-  --bento-radius-pill: 9999px;
+  /* --- Spacing --- */
+  --sl-space-xs: 4px;
+  --sl-space-sm: 8px;
+  --sl-space-md: 12px;
+  --sl-space-lg: 16px;
+  --sl-space-xl: 20px;
+  --sl-space-xxl: 24px;
+  --sl-space-huge: 28px;
 
   /* --- Typography --- */
-  --bento-font: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --bento-font-mono: 'JetBrains Mono', monospace;
+  --sl-font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --sl-font-mono: 'JetBrains Mono', monospace;
 
-  /* --- Smooth Transitions --- */
-  --bento-transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  /* --- Legacy variable aliases (mapped to Slack tokens so all views stay cohesive) --- */
+  --bento-bg: var(--sl-canvas-cream);
+  --bento-card: var(--sl-canvas);
+  --bento-card-subtle: var(--sl-canvas-lavender);
+  --bento-sidebar: var(--sl-surface-aubergine);
+  --bento-accent: var(--sl-primary);
+  --bento-accent-hover: var(--sl-primary-press);
+  --bento-accent-soft: var(--sl-canvas-lavender);
+  --bento-accent-border: #d9bdde;
+  --bento-accent-glow: rgba(74, 21, 75, 0.16);
+  --bento-purple: var(--sl-primary);
+  --bento-purple-soft: var(--sl-canvas-lavender);
+  --bento-purple-border: #d9bdde;
+  --bento-green: var(--sl-success);
+  --bento-green-soft: #ecfdf5;
+  --bento-green-border: #a7f3d0;
+  --bento-text-main: var(--sl-ink);
+  --bento-text-muted: var(--sl-ink-mute);
+  --bento-text-light: #696969;
+  --bento-text-white: var(--sl-on-primary);
+  --bento-rose: var(--sl-error);
+  --bento-rose-soft: #fff4f0;
+  --bento-rose-border: #f3c1b0;
+  --bento-amber: #b45309;
+  --bento-amber-soft: #fffbeb;
+  --bento-amber-border: #fde68a;
+  --bento-blue: var(--sl-link-blue);
+  --bento-blue-soft: #eef6fc;
+  --bento-blue-border: #b6d7f0;
+  --bento-border: var(--sl-hairline);
+  --bento-border-subtle: var(--sl-hairline);
+  --bento-border-active: var(--sl-primary);
+  --bento-shadow-xs: 0 1px 2px rgba(29, 29, 29, 0.05);
+  --bento-shadow-card: 0 1px 3px rgba(29, 29, 29, 0.04), 0 8px 24px -4px rgba(29, 29, 29, 0.06);
+  --bento-shadow-hover: 0 12px 32px -4px rgba(74, 21, 75, 0.12);
+  --bento-shadow-modal: 0 24px 64px -8px rgba(29, 29, 29, 0.22);
+  --bento-radius-sm: var(--sl-radius-sm);
+  --bento-radius-md: var(--sl-radius-md);
+  --bento-radius-lg: var(--sl-radius-lg);
+  --bento-radius-xl: var(--sl-radius-xl);
+  --bento-radius-2xl: var(--sl-radius-xl);
+  --bento-radius-pill: var(--sl-radius-pill);
+  --bento-font: var(--sl-font-sans);
+  --bento-font-mono: var(--sl-font-mono);
+  --bento-transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* ==========================================================================
-   GLOBAL RESET & TYPOGRAPHY
-   ========================================================================== */
-*, *::before, *::after {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
-  margin: 0;
-  padding: 0;
 }
 
-html, body {
-  min-height: 100%;
-  background-color: var(--bento-bg);
-  color: var(--bento-text-main);
-  font-family: var(--bento-font);
-  font-size: 14px;
-  line-height: 1.5;
+html {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
 }
 
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(0, 0, 0, 0.12);
-  border-radius: var(--bento-radius-pill);
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(0, 0, 0, 0.22);
-}
-
-button, input, select, textarea {
-  font-family: inherit;
-  font-size: inherit;
+body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--sl-font-sans);
+  font-size: 16px;
+  line-height: 1.55;
+  color: var(--sl-ink);
+  background-color: var(--sl-canvas);
 }
 
 a {
-  color: inherit;
+  color: var(--sl-link-blue);
   text-decoration: none;
 }
 
+a:hover {
+  color: var(--sl-link-hover);
+  text-decoration: underline;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--sl-link-blue);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   SLACK PILL BUTTONS (90px radius, 14x28 / 10x30 padding)
+   ========================================================================== */
+.sl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sl-space-sm);
+  border-radius: var(--sl-radius-pill);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  border: 1.5px solid transparent;
+  transition: var(--bento-transition);
+  min-height: 48px;
+  text-decoration: none;
+}
+
+.sl-btn-primary {
+  background-color: var(--sl-primary);
+  color: var(--sl-on-primary);
+  padding: 14px 28px;
+}
+
+.sl-btn-primary:hover {
+  background-color: var(--sl-primary-press);
+}
+
+.sl-btn-secondary {
+  background-color: var(--sl-canvas-lavender);
+  color: var(--sl-ink);
+  padding: 10px 30px;
+}
+
+.sl-btn-secondary:hover {
+  background-color: #efdcfa;
+}
+
+.sl-btn-outline {
+  background-color: var(--sl-canvas);
+  color: var(--sl-primary);
+  border-color: var(--sl-primary);
+  padding: 14px 28px;
+}
+
+.sl-btn-outline:hover {
+  background-color: var(--sl-canvas-lavender);
+}
+
+.sl-btn-on-aubergine {
+  background-color: var(--sl-surface-aubergine);
+  color: var(--sl-on-primary);
+  border-color: var(--sl-on-primary);
+  padding: 14px 28px;
+}
+
+.sl-btn-on-aubergine:hover {
+  background-color: var(--sl-primary-press);
+}
