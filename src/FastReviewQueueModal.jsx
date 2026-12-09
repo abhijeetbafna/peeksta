@@ -46,7 +46,7 @@ export default function FastReviewQueueModal({
       } else if (e.key === ' ' || e.key.toLowerCase() === 'o') {
         e.preventDefault();
         if (username) {
-          window.open(`https://www.instagram.com/${username}/`, '_blank');
+          window.open(`https://www.instagram.com/${username}/`, '_blank', 'noopener,noreferrer');
         }
       } else if (e.key.toLowerCase() === 's') {
         e.preventDefault();
