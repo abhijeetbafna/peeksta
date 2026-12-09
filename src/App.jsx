@@ -9,6 +9,7 @@ import { getWhitelist, saveWhitelist, saveSnapshot, clearAllStoredData } from '.
 import { parseMessageThread, parseLikedPosts, computeSecurityHealth, mergeThreadsList } from './analyticsParser';
 import InstagramChatModal from './InstagramChatModal';
 import PublicProfileInspectorModal from './PublicProfileInspectorModal';
+import LegalPolicyModal from './LegalPolicyModal';
 import {
   IconDashboard,
   IconUserMinus,
@@ -416,6 +417,7 @@ function UserAvatar({ username, name }) {
 }
 
 function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
+  const [policyTab, setPolicyTab] = useState(null);
   const [dataSets, setDataSets] = useState({});
   const [loading, setLoading] = useState(false);
   const [activeTab, setActiveTab] = useState(initialDemo ? 'overview' : 'upload'); 
@@ -1441,7 +1443,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
               marginTop: '8px',
               background: 'none',
               border: 'none',
-              color: 'var(--bento-text-muted)',
+              color: 'var(--sl-on-aubergine-mute)',
               fontSize: '11px',
               fontWeight: 600,
               textDecoration: 'underline',
@@ -1450,6 +1452,24 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             }}
           >
             Clear all my data
+          </button>
+          <button
+            type="button"
+            onClick={() => setPolicyTab('privacy')}
+            style={{
+              width: '100%',
+              marginTop: '6px',
+              background: 'none',
+              border: 'none',
+              color: 'var(--sl-on-aubergine-mute)',
+              fontSize: '11px',
+              fontWeight: 600,
+              textDecoration: 'underline',
+              cursor: 'pointer',
+              fontFamily: 'inherit'
+            }}
+          >
+            Privacy, Terms &amp; Security
           </button>
         </div>
       </aside>
@@ -1484,13 +1504,13 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             <div className="greeting-text">
               <h2>
                 {hasData
-                  ? "Welcome Back, Explorer"
-                  : "Ready to conquer your network? Welcome to Peeksta"}
+                  ? "Workspace Overview"
+                  : "Peeksta Workspace"}
               </h2>
               <p>
                 {hasData
                   ? `${insights.following.length} following • ${insights.followers.length} followers • ${insights.notFollowingMeBack.length} non-followers`
-                  : "AI-powered Instagram audience analytics & unfollow tracking"}
+                  : "Local-first Instagram audience & DM analytics"}
               </p>
             </div>
           </div>
@@ -2351,6 +2371,12 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
           <span>{toastMessage}</span>
         </div>
       )}
+
+      <LegalPolicyModal
+        activeTab={policyTab}
+        onClose={() => setPolicyTab(null)}
+        onSelectTab={setPolicyTab}
+      />
     </div>
   );
 }

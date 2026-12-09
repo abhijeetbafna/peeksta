@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import './LandingPage.css';
+import LegalPolicyModal from './LegalPolicyModal.jsx';
 
 const PeekstaMark = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -8,7 +10,19 @@ const PeekstaMark = () => (
   </svg>
 );
 
-export default function LandingPage({ onEnterApp, onLoadDemo }) {
+export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo }) {
+  const [policyTab, setPolicyTab] = useState(null);
+
+  const handleEnter = () => {
+    const fn = onEnter || onEnterApp;
+    if (fn) fn();
+  };
+
+  const handleDemo = () => {
+    const fn = onDemo || onLoadDemo;
+    if (fn) fn();
+  };
+
   return (
     <div className="sl-landing">
       <header className="sl-nav" role="banner">
@@ -20,7 +34,27 @@ export default function LandingPage({ onEnterApp, onLoadDemo }) {
 
           <nav className="sl-nav-links" aria-label="Primary navigation">
             <a href="#features" className="sl-nav-link">Features</a>
-            <a href="#privacy" className="sl-nav-link">Privacy</a>
+            <button
+              type="button"
+              className="sl-nav-link-btn"
+              onClick={() => setPolicyTab('privacy')}
+            >
+              Privacy
+            </button>
+            <button
+              type="button"
+              className="sl-nav-link-btn"
+              onClick={() => setPolicyTab('terms')}
+            >
+              Terms
+            </button>
+            <button
+              type="button"
+              className="sl-nav-link-btn"
+              onClick={() => setPolicyTab('security')}
+            >
+              Security
+            </button>
             <a
               href="https://github.com/abhijeetbafna/peeksta"
               target="_blank"
@@ -32,7 +66,7 @@ export default function LandingPage({ onEnterApp, onLoadDemo }) {
           </nav>
 
           <div className="sl-nav-actions">
-            <button type="button" className="sl-btn sl-btn-primary" onClick={onEnterApp}>
+            <button type="button" className="sl-btn sl-btn-primary" onClick={handleEnter}>
               Open Workspace
             </button>
           </div>
@@ -53,23 +87,23 @@ export default function LandingPage({ onEnterApp, onLoadDemo }) {
               </p>
 
               <div className="sl-hero-ctas">
-                <button type="button" className="sl-btn sl-btn-primary" onClick={onLoadDemo}>
+                <button type="button" className="sl-btn sl-btn-primary" onClick={handleDemo}>
                   Try Interactive Demo
                 </button>
-                <button type="button" className="sl-btn sl-btn-secondary" onClick={onEnterApp}>
+                <button type="button" className="sl-btn sl-btn-secondary" onClick={handleEnter}>
                   Upload Instagram ZIP
                 </button>
               </div>
 
               <p className="sl-hero-note" id="privacy">
                 Zero server uploads. Zero tracking.{' '}
-                <a
-                  href="https://github.com/abhijeetbafna/peeksta/blob/main/PRIVACY.md"
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <button
+                  type="button"
+                  className="sl-inline-link-btn"
+                  onClick={() => setPolicyTab('privacy')}
                 >
                   Read our Privacy Policy
-                </a>
+                </button>
                 .
               </p>
             </div>
@@ -170,27 +204,15 @@ export default function LandingPage({ onEnterApp, onLoadDemo }) {
           </div>
 
           <div className="sl-footer-links">
-            <a
-              href="https://github.com/abhijeetbafna/peeksta/blob/main/PRIVACY.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            <button type="button" className="sl-footer-link-btn" onClick={() => setPolicyTab('privacy')}>
               Privacy Policy
-            </a>
-            <a
-              href="https://github.com/abhijeetbafna/peeksta/blob/main/TERMS.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
+            </button>
+            <button type="button" className="sl-footer-link-btn" onClick={() => setPolicyTab('terms')}>
               Terms of Service
-            </a>
-            <a
-              href="https://github.com/abhijeetbafna/peeksta/blob/main/SECURITY.md"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Security
-            </a>
+            </button>
+            <button type="button" className="sl-footer-link-btn" onClick={() => setPolicyTab('security')}>
+              Security Policy
+            </button>
             <a
               href="https://github.com/abhijeetbafna/peeksta"
               target="_blank"
@@ -201,6 +223,12 @@ export default function LandingPage({ onEnterApp, onLoadDemo }) {
           </div>
         </div>
       </footer>
+
+      <LegalPolicyModal
+        activeTab={policyTab}
+        onClose={() => setPolicyTab(null)}
+        onSelectTab={setPolicyTab}
+      />
     </div>
   );
 }

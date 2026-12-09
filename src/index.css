@@ -205,3 +205,183 @@ textarea {
 .sl-btn-on-aubergine:hover {
   background-color: var(--sl-primary-press);
 }
+
+/* ==========================================================================
+   IN-APP LEGAL & POLICY MODAL
+   ========================================================================== */
+.sl-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  background-color: rgba(29, 29, 29, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.sl-modal-card {
+  background-color: var(--sl-canvas);
+  color: var(--sl-ink);
+  border-radius: var(--sl-radius-xl);
+  box-shadow: var(--bento-shadow-modal);
+  width: 100%;
+  max-width: 720px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.sl-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 28px 16px;
+  border-bottom: 1px solid var(--sl-hairline);
+}
+
+.sl-modal-title {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--sl-ink);
+}
+
+.sl-modal-subtitle {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--sl-ink-mute);
+}
+
+.sl-modal-close {
+  background: var(--sl-canvas-lavender);
+  color: var(--sl-primary);
+  border: none;
+  border-radius: var(--sl-radius-pill);
+  width: 36px;
+  height: 36px;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sl-modal-close:hover {
+  background: #efdcfa;
+}
+
+.sl-modal-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 12px 28px;
+  background-color: var(--sl-canvas-cream);
+  border-bottom: 1px solid var(--sl-hairline);
+}
+
+.sl-modal-tab {
+  background: transparent;
+  color: var(--sl-ink-mute);
+  border: 1px solid transparent;
+  border-radius: var(--sl-radius-pill);
+  padding: 8px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sl-modal-tab.is-active {
+  background-color: var(--sl-primary);
+  color: var(--sl-on-primary);
+}
+
+.sl-modal-body {
+  padding: 24px 28px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sl-policy-section h3 {
+  margin: 0 0 6px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sl-primary);
+}
+
+.sl-policy-section p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--sl-ink);
+}
+
+.sl-modal-footer {
+  padding: 16px 28px;
+  border-top: 1px solid var(--sl-hairline);
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* ==========================================================================
+   SLACK-INSPIRED WORKSPACE OVERRIDES (for App.css sidebar & cards)
+   ========================================================================== */
+.bento-sidebar {
+  background-color: var(--sl-surface-aubergine) !important;
+  border-color: var(--sl-primary-deep) !important;
+  color: var(--sl-on-primary) !important;
+}
+
+.bento-brand {
+  border-bottom-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+.brand-logo-gem {
+  background: var(--sl-primary-press) !important;
+  box-shadow: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.brand-app-name {
+  color: var(--sl-on-primary) !important;
+}
+
+.brand-subtext,
+.nav-section-label {
+  color: var(--sl-on-aubergine-mute) !important;
+}
+
+.nav-item-btn {
+  color: var(--sl-on-primary) !important;
+}
+
+.nav-item-btn:hover {
+  background-color: var(--sl-primary-press) !important;
+  color: var(--sl-on-primary) !important;
+}
+
+.nav-item-btn.active {
+  background-color: var(--sl-on-primary) !important;
+  color: var(--sl-primary) !important;
+  font-weight: 700 !important;
+}
+
+.nav-item-btn.active .nav-item-icon {
+  color: var(--sl-primary) !important;
+}
+
+.sidebar-close-btn {
+  color: var(--sl-on-primary) !important;
+}
+
+.bento-btn-primary {
+  background: var(--sl-primary) !important;
+  color: var(--sl-on-primary) !important;
+  border-radius: var(--sl-radius-pill) !important;
+  box-shadow: none !important;
+}
+
+.bento-btn-primary:hover {
+  background: var(--sl-primary-press) !important;
+}

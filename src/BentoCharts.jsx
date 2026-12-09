@@ -131,7 +131,7 @@ export function DonutAllocationChart({
             lineHeight: 1
           }}
         >
-          <span style={{ fontSize: '17px', fontWeight: 800, color: '#111827', fontFeatureSettings: 'tnum' }}>
+          <span style={{ fontSize: '17px', fontWeight: 800, color: '#FFFFFF', fontFeatureSettings: 'tnum' }}>
             {pctMutual}%
           </span>
           <span style={{ fontSize: '9px', fontWeight: 700, color: '#9CA3AF', textTransform: 'uppercase', marginTop: '3px' }}>

@@ -66,6 +66,46 @@
   text-decoration: none;
 }
 
+.sl-nav-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--sl-ink);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sl-nav-link-btn:hover {
+  color: var(--sl-link-blue);
+}
+
+.sl-inline-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--sl-link-blue);
+  font-size: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.sl-footer-link-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--sl-on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sl-footer-link-btn:hover {
+  color: var(--sl-on-aubergine-mute);
+  text-decoration: underline;
+}
+
 .sl-nav-actions {
   display: flex;
   align-items: center;
