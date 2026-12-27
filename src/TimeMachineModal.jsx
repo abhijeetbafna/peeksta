@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import {
   getSnapshots,
   deleteSnapshot,
@@ -6,10 +6,21 @@ import {
   saveSnapshot
 } from './snapshotStorage';
 import {
+  Modal,
+  ModalHeader,
+  ModalBody,
+  Tabs,
+  TabsList,
+  TabsTrigger,
+  TabsContent,
+  Button,
+  EmptyState,
+  ConfirmDialog
+} from './components/ui';
+import { UserAvatar } from './components/UserAvatar';
+import {
   IconClock,
-  IconClose,
   IconScale,
-  IconZap,
   IconCamera,
   IconUserMinus,
   IconUsers,
@@ -20,11 +31,34 @@ import {
   IconChevronRight
 } from './icons';
 
+const selectStyle = {
+  width: '100%',
+  height: '38px',
+  padding: '0 10px',
+  fontSize: '12.5px',
+  fontWeight: 600,
+  color: 'var(--ink-primary)',
+  backgroundColor: 'var(--surface-elevated)',
+  border: '1px solid var(--border-strong)',
+  borderRadius: 'var(--radius-md)'
+};
+
+const rowStyle = {
+  display: 'flex',
+  alignItems: 'center',
+  justifyContent: 'space-between',
+  gap: '12px',
+  padding: '10px 14px',
+  backgroundColor: 'var(--surface-canvas)',
+  border: '1px solid var(--border-subtle)',
+  borderRadius: 'var(--radius-md)'
+};
+
 export default function TimeMachineModal({
   isOpen,
   onClose,
-  currentInsights,
-  whitelist,
+  currentInsights = { followers: [], following: [] },
+  whitelist = new Set(),
   toggleWhitelist,
   onLoadSnapshotIntoStudio,
   showToast
@@ -35,57 +69,72 @@ export default function TimeMachineModal({
   const [snapshotBId, setSnapshotBId] = useState('current');
   const [diffCategory, setDiffCategory] = useState('lost'); // 'lost' | 'gained' | 'unfollowed' | 'new'
   const [customLabel, setCustomLabel] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState(null);
 
-  const refreshSnapshots = async () => {
+  const applySnapshotList = useCallback((list) => {
+    setSnapshots(list);
+    if (list.length >= 2) {
+      setSnapshotAId((prev) => prev || list[1].id);
+      setSnapshotBId((prev) => (prev === 'current' || !prev ? list[0].id : prev));
+    } else if (list.length === 1) {
+      setSnapshotAId((prev) => prev || list[0].id);
+      setSnapshotBId('current');
+    }
+  }, []);
+
+  const refreshSnapshots = useCallback(async () => {
     try {
       const list = await getSnapshots();
-      setSnapshots(list);
-      if (list.length >= 2 && !snapshotAId) {
-        setSnapshotAId(list[1].id);
-        setSnapshotBId(list[0].id);
-      } else if (list.length === 1 && !snapshotAId) {
-        setSnapshotAId(list[0].id);
-        setSnapshotBId('current');
-      }
-    } catch (e) {
-      console.error(e);
+      applySnapshotList(list);
+    } catch {
+      // Ignore storage read failure in restricted environments
     }
-  };
+  }, [applySnapshotList]);
 
   useEffect(() => {
-    if (isOpen) {
-      refreshSnapshots();
-    }
-  }, [isOpen]);
+    if (!isOpen) return undefined;
+    let cancelled = false;
+    getSnapshots()
+      .then((list) => {
+        if (!cancelled) applySnapshotList(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, applySnapshotList]);
 
   const handleSaveCurrent = async () => {
-    if (!currentInsights.followers.length && !currentInsights.following.length) {
-      showToast('No followers or following loaded to snapshot.');
+    if (!currentInsights.followers?.length && !currentInsights.following?.length) {
+      if (showToast) showToast('No followers or following loaded to snapshot.');
       return;
     }
-    const defaultLabel = customLabel.trim() || `Export - ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+    const defaultLabel =
+      customLabel.trim() ||
+      `Export - ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
     try {
       await saveSnapshot({
         label: defaultLabel,
         followers: currentInsights.followers,
-        following: currentInsights.following,
+        following: currentInsights.following
       });
       setCustomLabel('');
-      showToast('Snapshot saved to Time-Machine!');
+      if (showToast) showToast('Snapshot saved to Time-Machine!');
       await refreshSnapshots();
-    } catch (e) {
-      showToast('Error saving snapshot.');
+    } catch {
+      if (showToast) showToast('Error saving snapshot.');
     }
   };
 
-  const handleDelete = async (id, label) => {
-    if (confirm(`Delete snapshot "${label}"?`)) {
-      await deleteSnapshot(id);
-      showToast('Snapshot deleted.');
-      await refreshSnapshots();
-      if (snapshotAId === id) setSnapshotAId('');
-      if (snapshotBId === id) setSnapshotBId('current');
-    }
+  const confirmDeleteSnapshot = async () => {
+    if (!deleteTarget) return;
+    const { id } = deleteTarget;
+    await deleteSnapshot(id);
+    if (showToast) showToast('Snapshot deleted.');
+    await refreshSnapshots();
+    if (snapshotAId === id) setSnapshotAId('');
+    if (snapshotBId === id) setSnapshotBId('current');
+    setDeleteTarget(null);
   };
 
   const handleExportJsonBackup = () => {
@@ -94,16 +143,17 @@ export default function TimeMachineModal({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `instalens_snapshots_backup_${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `peeksta_snapshots_backup_${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
-    showToast('Exported snapshots backup JSON!');
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (showToast) showToast('Exported snapshots backup JSON!');
   };
 
   // Compute Diff between Selected Snapshots
   const diff = useMemo(() => {
     if (!snapshotAId) return null;
 
-    const snapA = snapshots.find(s => s.id === snapshotAId);
+    const snapA = snapshots.find((s) => s.id === snapshotAId);
     if (!snapA) return null;
 
     let snapB = null;
@@ -111,22 +161,19 @@ export default function TimeMachineModal({
       snapB = {
         id: 'current',
         label: 'Current Session (Active Upload)',
-        createdAt: new Date().toISOString(),
-        followersCount: currentInsights.followers.length,
-        followingCount: currentInsights.following.length,
-        followers: currentInsights.followers,
-        following: currentInsights.following
+        followersCount: (currentInsights.followers || []).length,
+        followingCount: (currentInsights.following || []).length,
+        followers: currentInsights.followers || [],
+        following: currentInsights.following || []
       };
     } else {
-      snapB = snapshots.find(s => s.id === snapshotBId);
+      snapB = snapshots.find((s) => s.id === snapshotBId);
     }
 
     if (!snapB) return null;
 
     return compareSnapshots(snapA, snapB);
   }, [snapshotAId, snapshotBId, snapshots, currentInsights]);
-
-  if (!isOpen) return null;
 
   const currentDiffItems = diff
     ? diffCategory === 'lost'
@@ -138,65 +185,84 @@ export default function TimeMachineModal({
       : diff.newFollowing
     : [];
 
+  const statButtonBase = {
+    cursor: 'pointer',
+    padding: '12px 14px',
+    borderRadius: 'var(--radius-md)',
+    textAlign: 'left',
+    transition: 'all var(--transition-fast)'
+  };
+
   return (
-    <div
-      className="modal-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Time-Machine and Historical Diff"
-      onClick={onClose}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-    >
-      <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '820px' }}>
-        {/* Modal Header */}
-        <div className="modal-header">
-          <div className="modal-title-wrap">
-            <div className="modal-icon-bubble" style={{ background: 'var(--bento-accent-soft)', color: 'var(--bento-accent)' }}>
-              <IconClock size={16} />
-            </div>
-            <div>
-              <h3 className="modal-title">Time-Machine & Historical Diff</h3>
-              <div className="modal-subtitle">Compare archive snapshots to trace exact unfollowers over time</div>
-            </div>
-          </div>
-          <button type="button" aria-label="Close time machine" className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <IconClose size={14} />
-          </button>
-        </div>
+    <>
+      <Modal
+        isOpen={isOpen}
+        onClose={onClose}
+        maxWidth="820px"
+        ariaLabel="Time-Machine and Historical Diff"
+      >
+        <ModalHeader
+          title="Time-Machine & Historical Diff"
+          subtitle="Compare archive snapshots to trace exact unfollowers over time"
+          icon={<IconClock size={18} />}
+          onClose={onClose}
+          closeLabel="Close time machine"
+        />
 
-        {/* Modal Tabs */}
-        <div className="explorer-top-tabs" style={{ marginBottom: '16px' }}>
-          <button
-            className={`bento-tab-pill ${activeTab === 'compare' ? 'active' : ''}`}
-            onClick={() => setActiveTab('compare')}
-          >
-            <IconScale size={12} />
-            Compare Snapshots
-          </button>
-          <button
-            className={`bento-tab-pill ${activeTab === 'history' ? 'active' : ''}`}
-            onClick={() => setActiveTab('history')}
-          >
-            <IconClock size={12} />
-            Snapshot Vault ({snapshots.length})
-          </button>
-        </div>
+        <ModalBody>
+          <Tabs value={activeTab} onValueChange={setActiveTab}>
+            <div style={{ marginBottom: '16px' }}>
+              <TabsList aria-label="Time Machine sections">
+                <TabsTrigger value="compare">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <IconScale size={13} />
+                    Compare Snapshots
+                  </span>
+                </TabsTrigger>
+                <TabsTrigger value="history">
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                    <IconClock size={13} />
+                    Snapshot Vault ({snapshots.length})
+                  </span>
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
-        {/* Modal Body */}
-        <div className="modal-body">
-          {activeTab === 'compare' && (
-            <div>
+            <TabsContent value="compare">
               {/* Controls */}
-              <div className="compare-controls-card" style={{ background: 'var(--bento-card-bg)', border: '1px solid var(--bento-border)', borderRadius: 'var(--bento-radius-lg)', padding: '16px' }}>
-                <div className="compare-pickers-row" style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+              <div
+                style={{
+                  backgroundColor: 'var(--surface-canvas)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-lg)',
+                  padding: '16px'
+                }}
+              >
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: '12px',
+                    alignItems: 'end'
+                  }}
+                >
                   {/* Picker A */}
-                  <div className="compare-picker-group" style={{ flex: 1 }}>
-                    <label style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--bento-text-muted)', marginBottom: '4px', display: 'block' }}>
-                      Base Snapshot (Earlier Date):
+                  <div>
+                    <label
+                      htmlFor="tm-snap-a"
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: 'var(--ink-secondary)',
+                        marginBottom: '6px',
+                        display: 'block'
+                      }}
+                    >
+                      Base Snapshot (Earlier Date)
                     </label>
                     <select
-                      className="compare-select"
-                      style={{ width: '100%', height: '36px', fontSize: '12px' }}
+                      id="tm-snap-a"
+                      style={selectStyle}
                       value={snapshotAId}
                       onChange={(e) => setSnapshotAId(e.target.value)}
                     >
@@ -209,23 +275,32 @@ export default function TimeMachineModal({
                     </select>
                   </div>
 
-                  <div style={{ color: 'var(--bento-text-muted)', display: 'flex', alignItems: 'center', paddingTop: '16px' }}>
-                    <IconChevronRight size={16} />
-                  </div>
-
                   {/* Picker B */}
-                  <div className="compare-picker-group" style={{ flex: 1 }}>
-                    <label style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--bento-text-muted)', marginBottom: '4px', display: 'block' }}>
-                      Target Snapshot (Later Date):
+                  <div>
+                    <label
+                      htmlFor="tm-snap-b"
+                      style={{
+                        fontSize: '12px',
+                        fontWeight: 600,
+                        color: 'var(--ink-secondary)',
+                        marginBottom: '6px',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}
+                    >
+                      <IconChevronRight size={13} />
+                      Target Snapshot (Later Date)
                     </label>
                     <select
-                      className="compare-select"
-                      style={{ width: '100%', height: '36px', fontSize: '12px' }}
+                      id="tm-snap-b"
+                      style={selectStyle}
                       value={snapshotBId}
                       onChange={(e) => setSnapshotBId(e.target.value)}
                     >
                       <option value="current">
-                        Current Session ({currentInsights.followers.length} followers, {currentInsights.following.length} following)
+                        Current Session ({(currentInsights.followers || []).length} followers,{' '}
+                        {(currentInsights.following || []).length} following)
                       </option>
                       {snapshots
                         .filter((s) => s.id !== snapshotAId)
@@ -239,20 +314,30 @@ export default function TimeMachineModal({
                 </div>
 
                 {/* Quick Save Bar */}
-                {currentInsights.followers.length > 0 && (
-                  <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--bento-border)' }}>
+                {(currentInsights.followers || []).length > 0 && (
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '8px',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      marginTop: '14px',
+                      paddingTop: '14px',
+                      borderTop: '1px solid var(--border-subtle)'
+                    }}
+                  >
                     <input
                       type="text"
-                      className="compare-select"
-                      style={{ flex: 1, height: '34px', fontSize: '12px' }}
+                      className="pk-input"
+                      style={{ flex: '1 1 220px', height: '34px', fontSize: '12.5px' }}
                       placeholder="Name this snapshot (e.g. October 2026 Archive)..."
                       value={customLabel}
                       onChange={(e) => setCustomLabel(e.target.value)}
                     />
-                    <button className="bento-btn bento-btn-primary bento-btn-sm" onClick={handleSaveCurrent}>
-                      <IconCamera size={13} />
+                    <Button variant="primary" size="sm" onClick={handleSaveCurrent}>
+                      <IconCamera size={14} />
                       Save Snapshot
-                    </button>
+                    </Button>
                   </div>
                 )}
               </div>
@@ -260,94 +345,188 @@ export default function TimeMachineModal({
               {/* Comparison Diff Breakdown */}
               {diff ? (
                 <div style={{ marginTop: '16px' }}>
-                  <div className="diff-summary-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '10px', marginBottom: '16px' }}>
-                    {/* Lost Followers */}
-                    <div
-                      className={`diff-stat-card ${diffCategory === 'lost' ? 'active' : ''}`}
-                      role="button"
-                      tabIndex={0}
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
+                      gap: '10px',
+                      marginBottom: '16px'
+                    }}
+                  >
+                    <button
+                      type="button"
                       onClick={() => setDiffCategory('lost')}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiffCategory('lost'); } }}
-                      style={{ cursor: 'pointer', padding: '12px', borderRadius: 'var(--bento-radius-md)', background: diffCategory === 'lost' ? 'var(--bento-card-subtle)' : 'var(--bento-card-bg)', border: `1px solid ${diffCategory === 'lost' ? 'var(--bento-rose)' : 'var(--bento-border)'}` }}
+                      style={{
+                        ...statButtonBase,
+                        backgroundColor:
+                          diffCategory === 'lost' ? 'var(--status-danger-soft)' : 'var(--surface-elevated)',
+                        border: `1px solid ${
+                          diffCategory === 'lost' ? 'var(--status-danger)' : 'var(--border-subtle)'
+                        }`
+                      }}
                     >
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--bento-rose)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <div
+                        style={{
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          color: 'var(--status-danger)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
                         <IconUserMinus size={13} />
                         Lost Followers
                       </div>
-                      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--bento-rose)', margin: '4px 0 2px 0' }}>
+                      <div
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontSize: '22px',
+                          fontWeight: 800,
+                          color: 'var(--status-danger)',
+                          margin: '4px 0 2px'
+                        }}
+                      >
                         {diff.lostFollowers.length}
                       </div>
-                      <div style={{ fontSize: '10.5px', color: 'var(--bento-text-muted)' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--ink-secondary)' }}>
                         Unfollowed your account
                       </div>
-                    </div>
+                    </button>
 
-                    {/* Gained Followers */}
-                    <div
-                      className={`diff-stat-card ${diffCategory === 'gained' ? 'active' : ''}`}
-                      role="button"
-                      tabIndex={0}
+                    <button
+                      type="button"
                       onClick={() => setDiffCategory('gained')}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiffCategory('gained'); } }}
-                      style={{ cursor: 'pointer', padding: '12px', borderRadius: 'var(--bento-radius-md)', background: diffCategory === 'gained' ? 'var(--bento-card-subtle)' : 'var(--bento-card-bg)', border: `1px solid ${diffCategory === 'gained' ? 'var(--bento-accent)' : 'var(--bento-border)'}` }}
+                      style={{
+                        ...statButtonBase,
+                        backgroundColor:
+                          diffCategory === 'gained' ? 'var(--status-success-soft)' : 'var(--surface-elevated)',
+                        border: `1px solid ${
+                          diffCategory === 'gained' ? 'var(--status-success)' : 'var(--border-subtle)'
+                        }`
+                      }}
                     >
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--bento-accent)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <div
+                        style={{
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          color: 'var(--status-success)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
                         <IconUsers size={13} />
                         Gained Followers
                       </div>
-                      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--bento-accent)', margin: '4px 0 2px 0' }}>
+                      <div
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontSize: '22px',
+                          fontWeight: 800,
+                          color: 'var(--status-success)',
+                          margin: '4px 0 2px'
+                        }}
+                      >
                         +{diff.gainedFollowers.length}
                       </div>
-                      <div style={{ fontSize: '10.5px', color: 'var(--bento-text-muted)' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--ink-secondary)' }}>
                         New audience gained
                       </div>
-                    </div>
+                    </button>
 
-                    {/* Unfollowed By You */}
-                    <div
-                      className={`diff-stat-card ${diffCategory === 'unfollowed' ? 'active' : ''}`}
-                      role="button"
-                      tabIndex={0}
+                    <button
+                      type="button"
                       onClick={() => setDiffCategory('unfollowed')}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiffCategory('unfollowed'); } }}
-                      style={{ cursor: 'pointer', padding: '12px', borderRadius: 'var(--bento-radius-md)', background: diffCategory === 'unfollowed' ? 'var(--bento-card-subtle)' : 'var(--bento-card-bg)', border: `1px solid ${diffCategory === 'unfollowed' ? 'var(--bento-accent)' : 'var(--bento-border)'}` }}
+                      style={{
+                        ...statButtonBase,
+                        backgroundColor:
+                          diffCategory === 'unfollowed' ? 'var(--brand-soft)' : 'var(--surface-elevated)',
+                        border: `1px solid ${
+                          diffCategory === 'unfollowed' ? 'var(--brand-primary)' : 'var(--border-subtle)'
+                        }`
+                      }}
                     >
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--bento-text-main)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <div
+                        style={{
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          color: 'var(--ink-primary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
                         <IconUserMinus size={13} />
                         Unfollowed By You
                       </div>
-                      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--bento-text-main)', margin: '4px 0 2px 0' }}>
+                      <div
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontSize: '22px',
+                          fontWeight: 800,
+                          color: 'var(--ink-primary)',
+                          margin: '4px 0 2px'
+                        }}
+                      >
                         {diff.unfollowedByYou.length}
                       </div>
-                      <div style={{ fontSize: '10.5px', color: 'var(--bento-text-muted)' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--ink-secondary)' }}>
                         Accounts you unfollowed
                       </div>
-                    </div>
+                    </button>
 
-                    {/* New Following */}
-                    <div
-                      className={`diff-stat-card ${diffCategory === 'new' ? 'active' : ''}`}
-                      role="button"
-                      tabIndex={0}
+                    <button
+                      type="button"
                       onClick={() => setDiffCategory('new')}
-                      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDiffCategory('new'); } }}
-                      style={{ cursor: 'pointer', padding: '12px', borderRadius: 'var(--bento-radius-md)', background: diffCategory === 'new' ? 'var(--bento-card-subtle)' : 'var(--bento-card-bg)', border: `1px solid ${diffCategory === 'new' ? 'var(--bento-accent)' : 'var(--bento-border)'}` }}
+                      style={{
+                        ...statButtonBase,
+                        backgroundColor:
+                          diffCategory === 'new' ? 'var(--brand-soft)' : 'var(--surface-elevated)',
+                        border: `1px solid ${
+                          diffCategory === 'new' ? 'var(--brand-primary)' : 'var(--border-subtle)'
+                        }`
+                      }}
                     >
-                      <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--bento-accent)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                      <div
+                        style={{
+                          fontSize: '11.5px',
+                          fontWeight: 700,
+                          color: 'var(--brand-primary)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '5px'
+                        }}
+                      >
                         <IconUsers size={13} />
                         New Following
                       </div>
-                      <div style={{ fontSize: '20px', fontWeight: 800, color: 'var(--bento-accent)', margin: '4px 0 2px 0' }}>
+                      <div
+                        style={{
+                          fontFamily: 'var(--font-display)',
+                          fontSize: '22px',
+                          fontWeight: 800,
+                          color: 'var(--brand-primary)',
+                          margin: '4px 0 2px'
+                        }}
+                      >
                         +{diff.newFollowing.length}
                       </div>
-                      <div style={{ fontSize: '10.5px', color: 'var(--bento-text-muted)' }}>
+                      <div style={{ fontSize: '11px', color: 'var(--ink-secondary)' }}>
                         Newly followed by you
                       </div>
-                    </div>
+                    </button>
                   </div>
 
                   {/* Active Diff Accounts Header */}
-                  <div style={{ marginBottom: '10px', fontSize: '13px', fontWeight: 700, color: 'var(--bento-text-main)' }}>
+                  <div
+                    style={{
+                      marginBottom: '10px',
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      color: 'var(--ink-primary)'
+                    }}
+                  >
                     {diffCategory === 'lost' && `Accounts that unfollowed you (${diff.lostFollowers.length})`}
                     {diffCategory === 'gained' && `Accounts that followed you (${diff.gainedFollowers.length})`}
                     {diffCategory === 'unfollowed' && `Accounts you unfollowed (${diff.unfollowedByYou.length})`}
@@ -359,57 +538,58 @@ export default function TimeMachineModal({
                       {currentDiffItems.map((u, idx) => {
                         const username = typeof u === 'string' ? u : u.username;
                         const name = typeof u === 'string' ? '' : u.name;
-                        const isVip = whitelist.has(username.toLowerCase());
+                        const isVip = Boolean(username && whitelist?.has(username.toLowerCase()));
                         return (
-                          <div key={`${username}-${idx}`} className="bento-user-row">
+                          <div key={`${username}-${idx}`} style={rowStyle}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
-                              <div
-                                style={{
-                                  width: '32px',
-                                  height: '32px',
-                                  borderRadius: 'var(--bento-radius-sm)',
-                                  background: 'var(--bento-card-subtle)',
-                                  color: 'var(--bento-accent)',
-                                  fontSize: '12px',
-                                  fontWeight: 700,
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                  flexShrink: 0
-                                }}
-                              >
-                                {(name || username || 'U').charAt(0).toUpperCase()}
-                              </div>
+                              <UserAvatar username={username} name={name} size={34} />
                               <div style={{ minWidth: 0 }}>
-                                <div className="bento-user-name">{name || username}</div>
+                                <div
+                                  style={{
+                                    fontSize: '13.5px',
+                                    fontWeight: 700,
+                                    color: 'var(--ink-primary)',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap'
+                                  }}
+                                >
+                                  {name || username}
+                                </div>
                                 <a
                                   href={`https://www.instagram.com/${username}/`}
                                   target="_blank"
-                                  rel="noreferrer"
-                                  className="bento-user-handle"
+                                  rel="noopener noreferrer"
+                                  style={{
+                                    fontFamily: 'var(--font-mono)',
+                                    fontSize: '12px',
+                                    color: 'var(--ink-secondary)',
+                                    textDecoration: 'none'
+                                  }}
                                 >
                                   @{username}
                                 </a>
                               </div>
                             </div>
 
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <button
-                                type="button"
-                                className={`bento-star-btn ${isVip ? 'active' : ''}`}
-                                onClick={() => toggleWhitelist(username)}
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
+                              <Button
+                                variant={isVip ? 'secondary' : 'ghost'}
+                                size="sm"
+                                onClick={() => toggleWhitelist && toggleWhitelist(username)}
                                 title={isVip ? 'Remove VIP' : 'Star as VIP'}
+                                aria-label={isVip ? `Remove @${username} from VIPs` : `Star @${username} as VIP`}
                               >
-                                <IconStar size={13} filled={isVip} />
-                              </button>
+                                <IconStar size={14} filled={isVip} />
+                              </Button>
                               <a
                                 href={`https://www.instagram.com/${username}/`}
                                 target="_blank"
-                                rel="noreferrer"
-                                className="bento-btn bento-btn-secondary bento-btn-sm"
+                                rel="noopener noreferrer"
+                                className="pk-btn pk-btn-outline pk-btn-sm"
                               >
                                 Profile
-                                <IconArrowUpRight size={10} />
+                                <IconArrowUpRight size={12} />
                               </a>
                             </div>
                           </div>
@@ -417,108 +597,130 @@ export default function TimeMachineModal({
                       })}
                     </div>
                   ) : (
-                    <div className="empty-data-state" style={{ padding: '24px 0' }}>
-                      <div style={{ color: 'var(--bento-text-light)', marginBottom: '8px' }}>
-                        <IconClock size={24} />
-                      </div>
-                      <h4>No accounts in this category</h4>
-                      <p>No changes detected between the two snapshots for this metric.</p>
-                    </div>
+                    <EmptyState
+                      icon={<IconClock size={20} />}
+                      title="No accounts in this category"
+                      description="No changes detected between the two snapshots for this metric."
+                    />
                   )}
                 </div>
               ) : (
-                <div className="empty-data-state" style={{ padding: '36px 0' }}>
-                  <div style={{ color: 'var(--bento-text-light)', marginBottom: '8px' }}>
-                    <IconClock size={24} />
-                  </div>
-                  <h3>Select two snapshots to compare</h3>
-                  <p>
-                    Choose an earlier snapshot from the left dropdown, and a later snapshot (or Current Session) on the right to see who unfollowed you.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={<IconClock size={20} />}
+                  title="Select two snapshots to compare"
+                  description="Choose an earlier snapshot from the Base dropdown, and a later snapshot (or Current Session) as Target to see who unfollowed you."
+                />
               )}
-            </div>
-          )}
+            </TabsContent>
 
-          {activeTab === 'history' && (
-            <div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px' }}>
-                <div style={{ fontSize: '12px', color: 'var(--bento-text-muted)' }}>
+            <TabsContent value="history">
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '10px',
+                  marginBottom: '14px'
+                }}
+              >
+                <div style={{ fontSize: '12.5px', color: 'var(--ink-secondary)' }}>
                   All snapshots are stored locally and privately inside your browser.
                 </div>
                 {snapshots.length > 0 && (
-                  <button className="bento-btn bento-btn-secondary bento-btn-sm" onClick={handleExportJsonBackup}>
-                    <IconDownload size={12} />
+                  <Button variant="outline" size="sm" onClick={handleExportJsonBackup}>
+                    <IconDownload size={13} />
                     Export Backup JSON
-                  </button>
+                  </Button>
                 )}
               </div>
 
               {snapshots.length > 0 ? (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {snapshots.map((snap) => (
-                    <div key={snap.id} className="bento-user-row" style={{ padding: '12px 16px' }}>
+                    <div key={snap.id} style={rowStyle}>
                       <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--bento-text-main)' }}>{snap.label}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--bento-text-muted)', marginTop: '2px' }}>
-                          Saved {new Date(snap.createdAt).toLocaleDateString()} • {snap.followersCount} followers • {snap.followingCount} following
+                        <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--ink-primary)' }}>
+                          {snap.label}
+                        </div>
+                        <div style={{ fontSize: '11.5px', color: 'var(--ink-secondary)', marginTop: '2px' }}>
+                          Saved {new Date(snap.createdAt).toLocaleDateString()} • {snap.followersCount} followers •{' '}
+                          {snap.followingCount} following
                         </div>
                       </div>
 
-                      <div style={{ display: 'flex', gap: '6px' }}>
-                        <button
-                          className="bento-btn bento-btn-secondary bento-btn-sm"
+                      <div style={{ display: 'flex', gap: '6px', flexShrink: 0, flexWrap: 'wrap' }}>
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => {
                             setSnapshotAId(snap.id);
                             setSnapshotBId('current');
                             setActiveTab('compare');
                           }}
                         >
-                          <IconScale size={11} />
+                          <IconScale size={13} />
                           Compare
-                        </button>
+                        </Button>
                         {onLoadSnapshotIntoStudio && (
-                          <button
-                            className="bento-btn bento-btn-secondary bento-btn-sm"
+                          <Button
+                            variant="secondary"
+                            size="sm"
                             onClick={() => {
                               onLoadSnapshotIntoStudio(snap);
-                              onClose();
+                              if (onClose) onClose();
                             }}
                           >
                             Load
-                          </button>
+                          </Button>
                         )}
-                        <button
-                          className="bento-btn bento-btn-secondary bento-btn-sm"
-                          style={{ color: 'var(--bento-rose)' }}
-                          onClick={() => handleDelete(snap.id, snap.label)}
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          style={{ color: 'var(--status-danger)' }}
+                          onClick={() => setDeleteTarget({ id: snap.id, label: snap.label })}
                           title="Delete Snapshot"
+                          aria-label={`Delete snapshot ${snap.label}`}
                         >
-                          <IconTrash size={12} />
-                        </button>
+                          <IconTrash size={14} />
+                        </Button>
                       </div>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="empty-data-state">
-                  <div style={{ color: 'var(--bento-text-light)', marginBottom: '8px' }}>
-                    <IconClock size={24} />
-                  </div>
-                  <h3>No saved snapshots yet</h3>
-                  <p>When you upload an Instagram export, save a snapshot to track your follower changes over time.</p>
-                  {currentInsights.followers.length > 0 && (
-                    <button className="bento-btn bento-btn-primary bento-btn-sm" style={{ marginTop: '12px' }} onClick={handleSaveCurrent}>
-                      <IconCamera size={12} />
-                      Save Current Session as Snapshot #1
-                    </button>
-                  )}
-                </div>
+                <EmptyState
+                  icon={<IconClock size={20} />}
+                  title="No saved snapshots yet"
+                  description="When you upload an Instagram export, save a snapshot to track your follower changes over time."
+                  action={
+                    (currentInsights.followers || []).length > 0 ? (
+                      <Button variant="primary" size="sm" onClick={handleSaveCurrent}>
+                        <IconCamera size={14} />
+                        Save Current Session as Snapshot #1
+                      </Button>
+                    ) : null
+                  }
+                />
               )}
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
+            </TabsContent>
+          </Tabs>
+        </ModalBody>
+      </Modal>
+
+      <ConfirmDialog
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={confirmDeleteSnapshot}
+        title="Delete Snapshot"
+        description={
+          deleteTarget
+            ? `Delete snapshot "${deleteTarget.label}" from your browser's Time-Machine vault? This cannot be undone.`
+            : ''
+        }
+        confirmLabel="Delete Snapshot"
+        variant="danger"
+      />
+    </>
   );
 }

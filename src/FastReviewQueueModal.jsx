@@ -1,40 +1,69 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
-  IconZap,
-  IconClose,
+  Modal,
+  ModalHeader,
+  ModalBody,
+  Button,
+  Badge,
+  EmptyState
+} from './components/ui';
+import { UserAvatar } from './components/UserAvatar';
+import {
+  IconUserCheck,
   IconArrowUpRight,
   IconStar,
   IconChevronLeft,
   IconChevronRight,
-  IconCheckCircle
+  IconCheckCircle,
+  IconUsers
 } from './icons';
 
 export default function FastReviewQueueModal({
   isOpen,
   onClose,
   accounts = [],
-  whitelist,
+  whitelist = new Set(),
   toggleWhitelist,
   showToast
 }) {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [reviewedSet, setReviewedSet] = useState(new Set());
+  const [reviewedSet, setReviewedSet] = useState(() => new Set());
 
-  // Reset index when accounts change or opened
-  useEffect(() => {
-    if (isOpen) {
-      setCurrentIndex(0);
-    }
-  }, [isOpen]);
+  const safeIndex = accounts.length > 0 ? Math.min(currentIndex, accounts.length - 1) : 0;
+
+  const handleClose = useCallback(() => {
+    setCurrentIndex(0);
+    if (onClose) onClose();
+  }, [onClose]);
+
+  const toggleReviewed = useCallback(
+    (username, advance = false) => {
+      if (!username) return;
+      const alreadyReviewed = reviewedSet.has(username);
+      setReviewedSet((prev) => {
+        const next = new Set(prev);
+        if (next.has(username)) next.delete(username);
+        else next.add(username);
+        return next;
+      });
+      if (!alreadyReviewed && showToast) {
+        showToast(`Marked @${username} as reviewed`);
+      }
+      if (advance) {
+        setCurrentIndex((i) => Math.min(Math.max(0, accounts.length - 1), i + 1));
+      }
+    },
+    [accounts.length, reviewedSet, showToast]
+  );
 
   // Keyboard navigation listener
   useEffect(() => {
     if (!isOpen || !accounts.length) return;
 
     const handleKeyDown = (e) => {
-      if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target?.tagName)) return;
 
-      const currentAcc = accounts[currentIndex];
+      const currentAcc = accounts[safeIndex];
       const username = typeof currentAcc === 'string' ? currentAcc : currentAcc?.username;
 
       if (e.key === 'ArrowRight' || e.key.toLowerCase() === 'j') {
@@ -50,203 +79,264 @@ export default function FastReviewQueueModal({
         }
       } else if (e.key.toLowerCase() === 's') {
         e.preventDefault();
-        if (username) {
+        if (username && toggleWhitelist) {
           toggleWhitelist(username);
         }
       } else if (e.key.toLowerCase() === 'u') {
         e.preventDefault();
         if (username) {
-          setReviewedSet((prev) => {
-            const next = new Set(prev);
-            if (next.has(username)) next.delete(username);
-            else next.add(username);
-            return next;
-          });
-          setCurrentIndex((i) => Math.min(accounts.length - 1, i + 1));
+          toggleReviewed(username, true);
         }
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, accounts, currentIndex, toggleWhitelist]);
+  }, [isOpen, accounts, safeIndex, toggleWhitelist, toggleReviewed]);
 
-  if (!isOpen) return null;
-
-  const currentAccount = accounts[currentIndex];
+  const currentAccount = accounts[safeIndex];
   const username = typeof currentAccount === 'string' ? currentAccount : currentAccount?.username || '';
   const name = typeof currentAccount === 'string' ? '' : currentAccount?.name || '';
-  const isVip = whitelist.has(username.toLowerCase());
-  const isReviewed = reviewedSet.has(username);
+  const isVip = Boolean(username && whitelist?.has(username.toLowerCase()));
+  const isReviewed = Boolean(username && reviewedSet.has(username));
 
   const progressPercent = accounts.length > 0 ? Math.round((reviewedSet.size / accounts.length) * 100) : 0;
 
+  const kbdStyle = {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: '2px 6px',
+    borderRadius: 'var(--radius-xs)',
+    backgroundColor: 'var(--surface-elevated)',
+    border: '1px solid var(--border-strong)',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '11px',
+    fontWeight: 600,
+    color: 'var(--ink-primary)'
+  };
+
   return (
-    <div
-      className="modal-overlay"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Fast Review Queue"
-      onClick={onClose}
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      maxWidth="580px"
+      ariaLabel="Fast Review Queue"
     >
-      <div className="modal-content" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '580px' }}>
-        {/* Header */}
-        <div className="modal-header">
-          <div className="modal-title-wrap">
-            <div className="modal-icon-bubble" style={{ background: 'var(--bento-accent-soft)', color: 'var(--bento-accent)' }}>
-              <IconZap size={16} />
-            </div>
-            <div>
-              <h3 className="modal-title">Fast Review & Unfollow Queue</h3>
-              <div className="modal-subtitle">Keyboard-driven triage for non-followers</div>
-            </div>
+      <ModalHeader
+        title="Fast Review & Unfollow Queue"
+        subtitle="Keyboard-driven triage for non-followers"
+        icon={<IconUserCheck size={18} />}
+        onClose={handleClose}
+        closeLabel="Close fast review queue"
+      />
+
+      <ModalBody style={{ textAlign: 'center' }}>
+        {/* Progress bar */}
+        <div style={{ marginBottom: '20px' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              fontSize: '12px',
+              fontWeight: 600,
+              color: 'var(--ink-secondary)',
+              marginBottom: '6px'
+            }}
+          >
+            <span>
+              Progress: {reviewedSet.size} of {accounts.length} reviewed
+            </span>
+            <span style={{ fontFamily: 'var(--font-mono)' }}>{progressPercent}%</span>
           </div>
-          <button type="button" aria-label="Close fast review queue" className="sidebar-close-btn" onClick={onClose} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <IconClose size={14} />
-          </button>
+          <div
+            style={{
+              width: '100%',
+              height: '6px',
+              backgroundColor: 'var(--surface-subtle)',
+              borderRadius: 'var(--radius-pill)',
+              overflow: 'hidden'
+            }}
+          >
+            <div
+              style={{
+                width: `${progressPercent}%`,
+                height: '100%',
+                backgroundColor: 'var(--brand-primary)',
+                borderRadius: 'var(--radius-pill)',
+                transition: 'width 280ms cubic-bezier(0.16, 1, 0.3, 1)'
+              }}
+            />
+          </div>
         </div>
 
-        <div className="modal-body" style={{ textAlign: 'center' }}>
-          {/* Progress bar */}
-          <div style={{ marginBottom: '20px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11.5px', fontWeight: 600, color: 'var(--bento-text-muted)', marginBottom: '6px' }}>
-              <span>Progress: {reviewedSet.size} of {accounts.length} reviewed</span>
-              <span>{progressPercent}%</span>
+        {currentAccount ? (
+          <div
+            style={{
+              padding: '24px 20px',
+              backgroundColor: 'var(--surface-canvas)',
+              borderRadius: 'var(--radius-lg)',
+              border: '1px solid var(--border-subtle)',
+              marginBottom: '16px'
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '14px' }}>
+              <UserAvatar username={username} name={name} size={72} />
             </div>
-            <div style={{ width: '100%', height: '6px', background: 'var(--bento-card-subtle)', borderRadius: '999px', overflow: 'hidden' }}>
-              <div style={{ width: `${progressPercent}%`, height: '100%', background: 'var(--bento-accent)', borderRadius: '999px', transition: 'width 0.3s cubic-bezier(0.16, 1, 0.3, 1)' }}></div>
+
+            <div
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: '18px',
+                fontWeight: 700,
+                color: 'var(--ink-primary)'
+              }}
+            >
+              {name || username}
             </div>
-          </div>
+            <div
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '13px',
+                color: 'var(--ink-secondary)',
+                marginTop: '3px'
+              }}
+            >
+              @{username}
+            </div>
 
-          {currentAccount ? (
-            <div style={{ padding: '24px 20px', background: 'var(--bento-card-bg)', borderRadius: 'var(--bento-radius-lg)', border: '1px solid var(--bento-border)', marginBottom: '16px' }}>
-              {/* Avatar */}
-              <div
-                style={{
-                  width: '72px',
-                  height: '72px',
-                  borderRadius: '20px',
-                  margin: '0 auto 14px auto',
-                  background: 'var(--bento-card-subtle)',
-                  color: 'var(--bento-accent)',
-                  fontSize: '24px',
-                  fontWeight: 700,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  border: '1.5px solid var(--bento-border)',
-                  position: 'relative',
-                  overflow: 'hidden'
-                }}
-              >
-                <img
-                  src={`/api/avatar?username=${encodeURIComponent(username)}`}
-                  alt={name || username}
-                  style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                />
-              </div>
-
-              {/* Names */}
-              <div style={{ fontSize: '17px', fontWeight: 700, color: 'var(--bento-text-main)' }}>
-                {name || username}
-              </div>
-              <div style={{ fontSize: '13px', color: 'var(--bento-text-muted)', marginTop: '2px', fontWeight: 500 }}>
-                @{username}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '10px' }}>
+            {(isVip || isReviewed) && (
+              <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', marginTop: '12px', flexWrap: 'wrap' }}>
                 {isVip && (
-                  <span className="nav-counter-pill alert-amber" style={{ fontSize: '11px', padding: '4px 10px' }}>
+                  <Badge tone="warning" size="sm">
                     <IconStar size={11} filled={true} />
                     Protected VIP
-                  </span>
+                  </Badge>
                 )}
                 {isReviewed && (
-                  <span className="nav-counter-pill alert-green" style={{ fontSize: '11px', padding: '4px 10px' }}>
+                  <Badge tone="success" size="sm">
                     <IconCheckCircle size={11} />
                     Marked as Reviewed
-                  </span>
+                  </Badge>
                 )}
               </div>
+            )}
 
-              {/* Actions */}
-              <div style={{ display: 'flex', gap: '8px', justifyContent: 'center', marginTop: '20px', flexWrap: 'wrap' }}>
-                <a
-                  href={`https://www.instagram.com/${username}/`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="bento-btn bento-btn-primary bento-btn-sm"
-                  style={{ padding: '8px 16px' }}
-                >
-                  Open on Instagram
-                  <IconArrowUpRight size={11} />
-                </a>
+            {/* Actions */}
+            <div
+              style={{
+                display: 'flex',
+                gap: '8px',
+                justifyContent: 'center',
+                marginTop: '20px',
+                flexWrap: 'wrap'
+              }}
+            >
+              <a
+                href={`https://www.instagram.com/${username}/`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="pk-btn pk-btn-primary pk-btn-sm"
+              >
+                Open on Instagram
+                <IconArrowUpRight size={13} />
+              </a>
 
-                <button
-                  type="button"
-                  className="bento-btn bento-btn-secondary bento-btn-sm"
-                  onClick={() => toggleWhitelist(username)}
-                >
-                  <IconStar size={12} filled={isVip} />
-                  {isVip ? 'Starred as VIP (S)' : 'Star VIP (S)'}
-                </button>
+              <Button
+                variant={isVip ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => toggleWhitelist && toggleWhitelist(username)}
+              >
+                <IconStar size={13} filled={isVip} />
+                {isVip ? 'Starred as VIP (S)' : 'Star VIP (S)'}
+              </Button>
 
-                <button
-                  type="button"
-                  className="bento-btn bento-btn-secondary bento-btn-sm"
-                  onClick={() => {
-                    setReviewedSet((prev) => {
-                      const next = new Set(prev);
-                      if (next.has(username)) next.delete(username);
-                      else next.add(username);
-                      return next;
-                    });
-                  }}
-                >
-                  <IconCheckCircle size={12} />
-                  {isReviewed ? 'Undo Review (U)' : 'Mark Reviewed (U)'}
-                </button>
-              </div>
-
-              {/* Navigation Arrows */}
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '18px', borderTop: '1px solid var(--bento-border)', paddingTop: '14px' }}>
-                <button
-                  className="bento-btn bento-btn-secondary bento-btn-sm"
-                  disabled={currentIndex === 0}
-                  onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
-                >
-                  <IconChevronLeft size={12} />
-                  Previous (K)
-                </button>
-
-                <span style={{ fontSize: '12px', color: 'var(--bento-text-muted)', fontWeight: 600 }}>
-                  {currentIndex + 1} of {accounts.length}
-                </span>
-
-                <button
-                  className="bento-btn bento-btn-secondary bento-btn-sm"
-                  disabled={currentIndex >= accounts.length - 1}
-                  onClick={() => setCurrentIndex((i) => Math.min(accounts.length - 1, i + 1))}
-                >
-                  Next (J)
-                  <IconChevronRight size={12} />
-                </button>
-              </div>
+              <Button
+                variant={isReviewed ? 'secondary' : 'outline'}
+                size="sm"
+                onClick={() => toggleReviewed(username, false)}
+              >
+                <IconCheckCircle size={13} />
+                {isReviewed ? 'Undo Review (U)' : 'Mark Reviewed (U)'}
+              </Button>
             </div>
-          ) : (
-            <div className="empty-data-state">
-              <h3>No accounts in queue</h3>
-            </div>
-          )}
 
-          {/* Keyboard shortcut legend */}
-          <div style={{ fontSize: '11px', color: 'var(--bento-text-muted)', background: 'var(--bento-card-subtle)', padding: '10px 14px', borderRadius: 'var(--bento-radius-md)', border: '1px solid var(--bento-border)' }}>
-            <strong style={{ color: 'var(--bento-text-main)' }}>Shortcuts:</strong> <code>J</code> / <code>→</code> (Next) • <code>K</code> / <code>←</code> (Prev) • <code>Space</code> (Open Instagram) • <code>S</code> (Star VIP) • <code>U</code> (Mark Reviewed)
+            {/* Navigation Arrows */}
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginTop: '18px',
+                borderTop: '1px solid var(--border-subtle)',
+                paddingTop: '14px',
+                gap: '8px'
+              }}
+            >
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={safeIndex === 0}
+                onClick={() => setCurrentIndex((i) => Math.max(0, i - 1))}
+              >
+                <IconChevronLeft size={14} />
+                Previous (K)
+              </Button>
+
+              <span
+                style={{
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '12px',
+                  color: 'var(--ink-secondary)',
+                  fontWeight: 600
+                }}
+              >
+                {safeIndex + 1} of {accounts.length}
+              </span>
+
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={safeIndex >= accounts.length - 1}
+                onClick={() => setCurrentIndex((i) => Math.min(accounts.length - 1, i + 1))}
+              >
+                Next (J)
+                <IconChevronRight size={14} />
+              </Button>
+            </div>
           </div>
+        ) : (
+          <EmptyState
+            icon={<IconUsers size={20} />}
+            title="No accounts in queue"
+            description="All non-followers have been cleared or none were detected in this dataset."
+          />
+        )}
+
+        {/* Keyboard shortcut legend */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            fontSize: '12px',
+            color: 'var(--ink-secondary)',
+            backgroundColor: 'var(--surface-subtle)',
+            padding: '10px 14px',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-subtle)'
+          }}
+        >
+          <strong style={{ color: 'var(--ink-primary)' }}>Shortcuts:</strong>
+          <span><kbd style={kbdStyle}>J</kbd> / <kbd style={kbdStyle}>→</kbd> Next</span>
+          <span><kbd style={kbdStyle}>K</kbd> / <kbd style={kbdStyle}>←</kbd> Prev</span>
+          <span><kbd style={kbdStyle}>Space</kbd> / <kbd style={kbdStyle}>O</kbd> Open</span>
+          <span><kbd style={kbdStyle}>S</kbd> VIP</span>
+          <span><kbd style={kbdStyle}>U</kbd> Reviewed</span>
         </div>
-      </div>
-    </div>
+      </ModalBody>
+    </Modal>
   );
 }

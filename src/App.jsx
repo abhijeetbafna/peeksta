@@ -1,69 +1,221 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import JSZip from 'jszip';
 import './App.css';
 import TimeMachineModal from './TimeMachineModal';
 import EngagementHubModal from './EngagementHubModal';
 import SecurityScorecardModal from './SecurityScorecardModal';
 import FastReviewQueueModal from './FastReviewQueueModal';
-import { getWhitelist, saveWhitelist, saveSnapshot, clearAllStoredData } from './snapshotStorage';
-import { parseMessageThread, parseLikedPosts, computeSecurityHealth, mergeThreadsList } from './analyticsParser';
 import InstagramChatModal from './InstagramChatModal';
 import PublicProfileInspectorModal from './PublicProfileInspectorModal';
 import LegalPolicyModal from './LegalPolicyModal';
+import { getWhitelist, saveWhitelist, saveSnapshot, clearAllStoredData } from './snapshotStorage';
+import { parseMessageThread, parseLikedPosts, computeSecurityHealth, mergeThreadsList } from './analyticsParser';
+import {
+  isFollowersFile,
+  isFollowingFile,
+  isValidArchiveFile,
+  isDmThreadPath,
+  isLikelyDmThreadJson,
+  parseInstagramAccounts,
+  parseHashtags,
+  parseSyncedContacts,
+  parseInfoRecords
+} from './utils/archiveParsers';
+import { PeekstaLogo } from './components/PeekstaLogo';
+import { AudienceOverview } from './components/AudienceOverview';
+import { AudienceExplorer } from './components/AudienceExplorer';
+import { ImportWorkspace } from './components/ImportWorkspace';
+import { Button, ConfirmDialog, PromptDialog } from './components/ui';
 import {
   IconDashboard,
   IconUserMinus,
   IconUsers,
   IconUserCheck,
-  IconHeart,
   IconStar,
   IconMessage,
   IconClock,
   IconShield,
   IconSearch,
   IconUpload,
-  IconZap,
-  IconArrowUpRight,
-  IconBell,
-  IconCheckCircle,
-  IconAlertTriangle,
-  IconDownload,
-  IconCopy,
+  IconListChecks,
+  IconPlay,
   IconRefreshCw,
   IconClose,
-  IconTrendingUp,
-  IconTrendingDown
+  IconMenu,
+  IconArrowLeft,
+  IconCheckCircle,
+  IconPanelLeftClose,
+  IconPanelLeftOpen
 } from './icons';
-import { SmoothWaveSparkline, DonutAllocationChart, ActivityBarChart } from './BentoCharts';
 
-// Reserved Instagram URL segments that are not usernames
-const IGNORED_ROUTES = new Set([
-  'p', 'reel', 'reels', 'explore', 'stories', 'tv', 'direct',
-  'accounts', 'developer', 'about', 'legal', 'help', 'privacy',
-  'directory', 'terms', 'emails', 'graphql', 'api', 'static', 'tags'
-]);
+const DEMO_FOLLOWING = [
+  { username: 'natgeo', name: 'National Geographic' },
+  { username: 'nasa', name: 'NASA' },
+  { username: 'cristiano', name: 'Cristiano Ronaldo' },
+  { username: 'techcrunch', name: 'TechCrunch' },
+  { username: 'wired', name: 'WIRED' },
+  { username: 'designmilk', name: 'Design Milk' },
+  { username: 'alexperez', name: 'Alex Perez' },
+  { username: 'sarah_adams', name: 'Sarah Adams' },
+  { username: 'david_kim', name: 'David Kim' },
+  { username: 'emilyrose', name: 'Emily Rose' },
+  { username: 'marcus_chen', name: 'Marcus Chen' },
+  { username: 'laura_b', name: 'Laura Bailey' }
+];
 
-// Exact matchers for Core Lists
-const isFollowersFile = (name) => /^followers?(_\d+)?$/i.test(name.trim());
-const isFollowingFile = (name) => /^following(_\d+)?$/i.test(name.trim());
+const DEMO_FOLLOWERS = [
+  { username: 'alexperez', name: 'Alex Perez' },
+  { username: 'sarah_adams', name: 'Sarah Adams' },
+  { username: 'david_kim', name: 'David Kim' },
+  { username: 'emilyrose', name: 'Emily Rose' },
+  { username: 'alex_rivera_99', name: 'Alex Rivera' },
+  { username: 'sophia_w', name: 'Sophia Walker' },
+  { username: 'mike_t', name: 'Mike Thompson' }
+];
 
-// Allowed files (filters out unrelated telemetry or media files)
-const isValidArchiveFile = (baseName) => {
-  const lower = baseName.toLowerCase().trim();
-  if (isFollowersFile(lower) || isFollowingFile(lower)) return true;
+function buildDemoThreads() {
+  const now = Date.now();
+  const formatDemoDate = (ts) =>
+    new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  const formatDemoTime = (ts) =>
+    new Date(ts).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
 
-  const allowedPatterns = [
-    'close_friends',
-    'blocked_profiles',
-    'blocked_accounts',
-    'hide_story_from',
-    'pending_follow_requests',
-    'recent_follow_requests',
-    'recently_unfollowed_profiles',
-    'restricted_profiles',
-    'removed_suggestions',
-    'following_hashtags',
-    'synced_contacts',
+  const tsAlex1 = now - 86400000 * 2;
+  const tsAlex2 = tsAlex1 + 120000;
+  const tsAlex3 = now - 86400000 + 3600000;
+  const tsAlex4 = now - 3600000 * 4;
+
+  const demoMessagesAlex = [
+    {
+      id: 'demo_1',
+      sender: 'Alex Perez',
+      timestamp: tsAlex1,
+      formattedTime: formatDemoTime(tsAlex1),
+      formattedDate: formatDemoDate(tsAlex1),
+      content: 'Hey! Loved your latest post on the redesign launch',
+      reactions: [{ reaction: 'Like', actor: 'You' }]
+    },
+    {
+      id: 'demo_2',
+      sender: 'You',
+      timestamp: tsAlex2,
+      formattedTime: formatDemoTime(tsAlex2),
+      formattedDate: formatDemoDate(tsAlex2),
+      content: 'Thank you so much Alex! Appreciate the support!',
+      reactions: []
+    },
+    {
+      id: 'demo_3',
+      sender: 'Alex Perez',
+      timestamp: tsAlex3,
+      formattedTime: formatDemoTime(tsAlex3),
+      formattedDate: formatDemoDate(tsAlex3),
+      content: 'Sent you a voice note with feedback on the workspace layout',
+      audioFiles: [{ uri: 'demo_voice_note.mp4' }],
+      reactions: [{ reaction: 'Like', actor: 'You' }]
+    },
+    {
+      id: 'demo_4',
+      sender: 'You',
+      timestamp: tsAlex4,
+      formattedTime: formatDemoTime(tsAlex4),
+      formattedDate: formatDemoDate(tsAlex4),
+      content: 'Got it! Listening to it now, thanks for the detailed notes.',
+      reactions: [{ reaction: '❤️', actor: 'Alex Perez' }]
+    }
+  ];
+
+  const tsSarah1 = now - 86400000 * 3;
+  const tsSarah2 = tsSarah1 + 300000;
+  const demoMessagesSarah = [
+    {
+      id: 's_1',
+      sender: 'Sarah Adams',
+      timestamp: tsSarah1,
+      formattedTime: formatDemoTime(tsSarah1),
+      formattedDate: formatDemoDate(tsSarah1),
+      content: 'Are we still meeting for coffee tomorrow?',
+      reactions: []
+    },
+    {
+      id: 's_2',
+      sender: 'You',
+      timestamp: tsSarah2,
+      formattedTime: formatDemoTime(tsSarah2),
+      formattedDate: formatDemoDate(tsSarah2),
+      content: 'Yes! 10 AM at the usual spot',
+      reactions: [{ reaction: 'Praise', actor: 'Sarah Adams' }]
+    }
+  ];
+
+  const tsComm1 = now - 86400000 * 5;
+  const tsComm2 = tsComm1 + 600000;
+  const demoMessagesCommunity = [
+    {
+      id: 'c_1',
+      sender: 'David Kim',
+      timestamp: tsComm1,
+      formattedTime: formatDemoTime(tsComm1),
+      formattedDate: formatDemoDate(tsComm1),
+      content: 'Welcome everyone to the Design Community group chat!',
+      reactions: [{ reaction: 'Celebrate', actor: 'Emily Rose' }]
+    },
+    {
+      id: 'c_2',
+      sender: 'Emily Rose',
+      timestamp: tsComm2,
+      formattedTime: formatDemoTime(tsComm2),
+      formattedDate: formatDemoDate(tsComm2),
+      content: 'Excited to be here! Check out this link: https://dribbble.com',
+      share: { link: 'https://dribbble.com', shareText: 'Design inspiration on Dribbble' },
+      reactions: [{ reaction: '❤️', actor: 'David Kim' }]
+    }
+  ];
+
+  const makeDemoThread = (threadKey, title, participants, messages) => {
+    const photosCount = messages.reduce((sum, m) => sum + (m.photos?.length || 0), 0);
+    const videosCount = messages.reduce((sum, m) => sum + (m.videos?.length || 0), 0);
+    const audioCount = messages.reduce((sum, m) => sum + (m.audioFiles?.length || 0), 0);
+    const reactionsCount = messages.reduce((sum, m) => sum + (m.reactions?.length || 0), 0);
+    const latestMsg = messages[messages.length - 1];
+    return {
+      threadKey,
+      title,
+      participants,
+      messages,
+      messageCount: messages.length,
+      photosCount,
+      videosCount,
+      audioCount,
+      reactionsCount,
+      latestDate: latestMsg ? latestMsg.formattedDate : 'Recently'
+    };
+  };
+
+  return [
+    makeDemoThread('1', 'Alex Perez', ['alexperez', 'You'], demoMessagesAlex),
+    makeDemoThread('2', 'Sarah Adams', ['sarah_adams', 'You'], demoMessagesSarah),
+    makeDemoThread('3', 'Design Community', ['david_kim', 'emilyrose', 'You'], demoMessagesCommunity)
+  ];
+}
+
+function processFileContent(fileName, content) {
+  const baseName = fileName.split(/[/\\]/).pop().replace(/\.json$/i, '');
+  const lower = baseName.toLowerCase();
+
+  if (!isValidArchiveFile(baseName)) {
+    return null;
+  }
+
+  if (lower.includes('hashtag')) {
+    return { name: baseName, type: 'hashtags', items: parseHashtags(content) };
+  }
+
+  if (lower.includes('contact')) {
+    return { name: baseName, type: 'contacts', items: parseSyncedContacts(content) };
+  }
+
+  const isInfoFile = [
     'personal_information',
     'profile_changes',
     'instagram_profile_information',
@@ -72,367 +224,137 @@ const isValidArchiveFile = (baseName) => {
     'two_factor_authentication',
     'autofill_information',
     'autofill'
-  ];
+  ].some((p) => lower.includes(p));
 
-  return allowedPatterns.some((pattern) => lower.includes(pattern));
-};
-
-// Clean and validate username
-const cleanUsername = (str) => {
-  if (!str || typeof str !== 'string') return null;
-  let val = str.trim().toLowerCase();
-  if (val.startsWith('@')) val = val.substring(1);
-  val = val.replace(/\/+$/, '');
-
-  if (IGNORED_ROUTES.has(val)) return null;
-
-  // Instagram username pattern
-  if (/^[a-z0-9_.-]{1,30}$/.test(val)) {
-    return val;
-  }
-  return null;
-};
-
-// Extract username handle from profile link (e.g. instagram.com/artivap_/ or instagram.com/_u/artivap_)
-const extractUsernameFromUrl = (urlStr) => {
-  if (!urlStr || typeof urlStr !== 'string') return null;
-  try {
-    let normalized = urlStr.trim();
-    if (!normalized.startsWith('http://') && !normalized.startsWith('https://')) {
-      normalized = 'https://' + normalized;
-    }
-    const url = new URL(normalized);
-    if (!url.hostname.includes('instagram.com')) return null;
-    const pathParts = url.pathname.split('/').filter(Boolean);
-    if (!pathParts.length) return null;
-
-    if (pathParts[0] === 'explore' || pathParts[0] === 'tags') return null;
-
-    let candidate = pathParts[0] === '_u' ? pathParts[1] : pathParts[0];
-    return candidate ? cleanUsername(candidate) : null;
-  } catch (e) {
-    const m = urlStr.match(/instagram\.com\/(?:_u\/)?([a-zA-Z0-9_.-]+)/i);
-    return m ? cleanUsername(m[1]) : null;
-  }
-};
-
-// High-precision Instagram accounts parser (Extracts actual handles AND profile display names)
-const parseInstagramAccounts = (dataStr) => {
-  const accountsMap = new Map(); // username -> displayName
-  if (!dataStr || typeof dataStr !== 'string') return [];
-
-  const sanitizedStr = dataStr.replace(/^\uFEFF/, '').trim();
-
-  try {
-    const parsed = JSON.parse(sanitizedStr);
-
-    const traverse = (node, inheritedTitle = '') => {
-      if (!node) return;
-
-      if (Array.isArray(node)) {
-        for (const item of node) {
-          if (typeof item === 'string') {
-            const u = extractUsernameFromUrl(item) || cleanUsername(item);
-            if (u && !accountsMap.has(u)) {
-              accountsMap.set(u, inheritedTitle || u);
-            }
-          } else {
-            traverse(item, inheritedTitle);
-          }
-        }
-      } else if (typeof node === 'object') {
-        const currentTitle = typeof node.title === 'string' && node.title.trim() ? node.title.trim() : (inheritedTitle || '');
-        let handle = null;
-
-        // 1. Core Priority: string_list_data (Where the real handle is in href or value)
-        if (Array.isArray(node.string_list_data) && node.string_list_data.length > 0) {
-          for (const s of node.string_list_data) {
-            if (s) {
-              if (s.href) {
-                const u = extractUsernameFromUrl(s.href);
-                if (u) { handle = u; break; }
-              }
-              if (!handle && typeof s.value === 'string' && s.value.trim()) {
-                const u = cleanUsername(s.value);
-                if (u) { handle = u; break; }
-              }
-            }
-          }
-        }
-
-        // 2. label_values (Meta interactions format)
-        if (!handle && Array.isArray(node.label_values)) {
-          for (const lv of node.label_values) {
-            if (lv && typeof lv.value === 'string' && lv.value.trim()) {
-              const u = extractUsernameFromUrl(lv.value) || cleanUsername(lv.value);
-              if (u) { handle = u; break; }
-            }
-          }
-        }
-
-        // 3. Explicit direct username keys
-        if (!handle) {
-          const directKeys = ['username', 'userName', 'user_name'];
-          for (const k of directKeys) {
-            if (typeof node[k] === 'string' && node[k].trim()) {
-              const u = cleanUsername(node[k]);
-              if (u) { handle = u; break; }
-            }
-          }
-        }
-
-        if (handle) {
-          const displayName = currentTitle || handle;
-          if (!accountsMap.has(handle) || accountsMap.get(handle) === handle) {
-            accountsMap.set(handle, displayName);
-          }
-          return;
-        }
-
-        // Recurse into children
-        for (const key of Object.keys(node)) {
-          if (key !== 'string_list_data' && key !== 'label_values' && key !== 'media_list_data') {
-            traverse(node[key], currentTitle);
-          }
-        }
-      }
-    };
-
-    traverse(parsed);
-  } catch (e) {
-    console.warn("JSON parse fallback to regex");
+  if (isInfoFile) {
+    return { name: baseName, type: 'info', items: parseInfoRecords(content, baseName) };
   }
 
-  // Regex fallback: only match valid instagram profile paths
-  if (accountsMap.size === 0) {
-    const linkRegex = /instagram\.com\/(?:_u\/)?([a-zA-Z0-9_.-]+)/gi;
-    let match;
-    while ((match = linkRegex.exec(sanitizedStr)) !== null) {
-      const u = cleanUsername(match[1]);
-      if (u && !accountsMap.has(u)) accountsMap.set(u, u);
+  return { name: baseName, type: 'users', items: parseInstagramAccounts(content) };
+}
+
+async function scanZipArchive(loadedZip, accum, stats, depth = 0) {
+  const allEntries = Object.keys(loadedZip.files).filter((p) => {
+    if (loadedZip.files[p].dir) return false;
+    const norm = p.replace(/\\/g, '/').toLowerCase();
+    return !norm.startsWith('__macosx/') && !norm.includes('/__macosx/');
+  });
+
+  const jsonPaths = [];
+  const nestedZipPaths = [];
+
+  for (const p of allEntries) {
+    const lower = p.toLowerCase();
+    stats.totalEntries += 1;
+    if (stats.samplePaths.length < 6) stats.samplePaths.push(p);
+    if (lower.endsWith('.json')) {
+      jsonPaths.push(p);
+    } else if (lower.endsWith('.html') || lower.endsWith('.htm')) {
+      stats.htmlCount += 1;
+    } else if (lower.endsWith('.zip') && depth < 2) {
+      nestedZipPaths.push(p);
     }
   }
 
-  return Array.from(accountsMap.entries()).map(([username, name]) => ({ username, name }));
-};
+  stats.jsonCount += jsonPaths.length;
 
-// Parser for following_hashtags.json
-const parseHashtags = (dataStr) => {
-  const tags = new Set();
-  try {
-    const parsed = JSON.parse(dataStr.replace(/^\uFEFF/, '').trim());
-    const traverse = (node) => {
-      if (!node) return;
-      if (Array.isArray(node)) {
-        for (const item of node) {
-          if (typeof item === 'string') {
-            tags.add(item.replace(/^#/, '').toLowerCase().trim());
-          } else {
-            traverse(item);
-          }
+  jsonPaths.sort((a, b) => {
+    const aConn = a.toLowerCase().includes('followers_and_following') ? 1 : 0;
+    const bConn = b.toLowerCase().includes('followers_and_following') ? 1 : 0;
+    return aConn - bConn;
+  });
+
+  for (const relativePath of jsonPaths) {
+    const lower = relativePath.toLowerCase();
+    let content = '';
+    try {
+      content = await loadedZip.files[relativePath].async('string');
+    } catch (err) {
+      console.warn('Skipping unreadable file in ZIP:', relativePath, err);
+      continue;
+    }
+
+    if (isDmThreadPath(relativePath) || isLikelyDmThreadJson(content)) {
+      try {
+        const thread = parseMessageThread(content, relativePath);
+        if (thread && thread.messageCount > 0) {
+          accum.extractedDMs.push(thread);
+          continue;
         }
-      } else if (typeof node === 'object') {
-        if (Array.isArray(node.string_list_data)) {
-          for (const s of node.string_list_data) {
-            if (s?.value && typeof s.value === 'string' && s.value.trim()) {
-              tags.add(s.value.replace(/^#/, '').toLowerCase().trim());
-            } else if (s?.href && typeof s.href === 'string') {
-              const m = s.href.match(/explore\/tags\/([^/?#]+)/i);
-              if (m) tags.add(m[1].toLowerCase().trim());
-            }
-          }
-        }
-        if (typeof node.value === 'string' && node.value.trim() && !node.value.includes('/')) {
-          tags.add(node.value.replace(/^#/, '').toLowerCase().trim());
-        }
-        for (const key of Object.keys(node)) {
-          if (key !== 'string_list_data') traverse(node[key]);
-        }
+      } catch (err) {
+        console.warn('Skipping unreadable DM thread:', relativePath, err);
       }
-    };
-    traverse(parsed);
-  } catch (e) {
-    console.warn('Failed to parse hashtags JSON:', e);
+      if (isDmThreadPath(relativePath)) {
+        continue;
+      }
+    }
+
+    if (lower.includes('liked_posts') || lower.includes('likes_media_likes') || lower.includes('likes_media')) {
+      try {
+        const likes = parseLikedPosts(content);
+        if (likes.length) {
+          accum.extractedLikes.push(...likes);
+        }
+      } catch (err) {
+        console.warn('Skipping unreadable liked posts:', relativePath, err);
+      }
+    }
+
+    try {
+      const res = processFileContent(relativePath, content);
+      if (res && res.items && res.items.length > 0) {
+        accum.newSets[res.name] = res;
+      }
+    } catch (err) {
+      console.warn('Skipping unreadable archive JSON:', relativePath, err);
+    }
   }
-  return Array.from(tags);
-};
 
-// Parser for synced_contacts.json (Contact cards with Name and Phone/Email)
-const parseSyncedContacts = (dataStr) => {
-  const contacts = [];
-  try {
-    const parsed = typeof dataStr === 'string' ? JSON.parse(dataStr.replace(/^\uFEFF/, '').trim()) : dataStr;
-    const traverse = (node) => {
-      if (!node) return;
-      if (Array.isArray(node)) {
-        for (const item of node) {
-          if (item && typeof item === 'object') {
-            // First and Last Name
-            const firstName = (item.first_name || '').trim();
-            const lastName = (item.last_name || '').trim();
-            let fullName = [firstName, lastName].filter(Boolean).join(' ').trim();
-            if (!fullName) {
-              fullName = (item.name || item.contact_name || item.display_name || item.title || '').trim();
-            }
-
-            // Contact Info (phone, email, contact_point, string_list_data)
-            let contactInfo = (
-              item.contact_point ||
-              item.contact_value ||
-              item.phone_number ||
-              item.phone ||
-              item.email ||
-              item.contact ||
-              ''
-            );
-
-            if (typeof contactInfo === 'object') {
-              contactInfo = contactInfo.value || contactInfo.phone_number || contactInfo.email || '';
-            }
-
-            if (!contactInfo && Array.isArray(item.string_list_data) && item.string_list_data[0]) {
-              contactInfo = item.string_list_data[0].value || item.string_list_data[0].href || '';
-            }
-
-            if (!contactInfo && typeof item.value === 'string' && item.value !== fullName) {
-              contactInfo = item.value;
-            }
-
-            if (fullName || contactInfo) {
-              contacts.push({
-                name: fullName || 'Unnamed Contact',
-                contactInfo: String(contactInfo).trim() || 'No phone/email'
-              });
-            } else {
-              traverse(item);
-            }
-          }
-        }
-      } else if (typeof node === 'object') {
-        for (const k of Object.keys(node)) {
-          traverse(node[k]);
-        }
-      }
-    };
-    traverse(parsed);
-  } catch (e) {
-    console.error("Failed to parse synced contacts:", e);
+  // Handle archives containing nested ZIP files (common with split/re-zipped exports)
+  for (const zipPath of nestedZipPaths) {
+    try {
+      const bytes = await loadedZip.files[zipPath].async('uint8array');
+      const innerZip = await new JSZip().loadAsync(bytes);
+      if (!accum.lastZip) accum.lastZip = innerZip;
+      await scanZipArchive(innerZip, accum, stats, depth + 1);
+    } catch (err) {
+      console.warn('Skipping unreadable nested ZIP:', zipPath, err);
+    }
   }
-  return contacts;
-};
-
-// Parser for structured account/system info (personal_information, profile_changes, two_factor, autofill)
-const parseInfoRecords = (dataStr, fileCategory = '') => {
-  const records = [];
-  try {
-    const parsed = typeof dataStr === 'string' ? JSON.parse(dataStr.replace(/^\uFEFF/, '').trim()) : dataStr;
-
-    const extractItems = (node, parentLabel = '') => {
-      if (!node) return;
-
-      // 1. Meta's string_map_data format (used in personal_information, autofill, etc.)
-      if (node.string_map_data && typeof node.string_map_data === 'object') {
-        Object.entries(node.string_map_data).forEach(([key, valObj]) => {
-          const val = valObj?.value || valObj?.href || (typeof valObj === 'string' ? valObj : '');
-          if (val) {
-            records.push({
-              label: key,
-              value: String(val),
-              date: valObj?.timestamp ? new Date(valObj.timestamp * 1000).toLocaleDateString() : null
-            });
-          }
-        });
-        return;
-      }
-
-      // 2. Meta's string_list_data with title (used in profile_changes, two_factor, etc.)
-      if (Array.isArray(node.string_list_data) && node.string_list_data.length > 0) {
-        const title = (node.title || parentLabel || 'Entry').trim();
-        for (const item of node.string_list_data) {
-          const val = (item?.value || item?.href || '').trim();
-          if (val) {
-            records.push({
-              label: title,
-              value: val,
-              date: item.timestamp ? new Date(item.timestamp * 1000).toLocaleDateString() : null
-            });
-          }
-        }
-        return;
-      }
-
-      if (Array.isArray(node)) {
-        node.forEach(item => extractItems(item, parentLabel));
-      } else if (typeof node === 'object') {
-        Object.entries(node).forEach(([k, v]) => {
-          if (k === 'string_map_data' || k === 'string_list_data' || k === 'media_list_data') return;
-          if (typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean') {
-            if (v !== '' && !k.toLowerCase().includes('hash') && k !== 'href') {
-              const cleanKey = k.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
-              records.push({
-                label: cleanKey,
-                value: String(v),
-                date: null
-              });
-            }
-          } else {
-            extractItems(v, k);
-          }
-        });
-      }
-    };
-
-    extractItems(parsed);
-  } catch (e) {
-    console.error("Error parsing info records:", e);
-  }
-  return records;
-};
-
-// User Profile Avatar Component with graceful live image fetch and fallback
-function UserAvatar({ username, name }) {
-  const [imgLoaded, setImgLoaded] = useState(false);
-  const [imgError, setImgError] = useState(false);
-  const initial = (name || username || 'U').trim().charAt(0).toUpperCase();
-
-  useEffect(() => {
-    setImgLoaded(false);
-    setImgError(false);
-  }, [username]);
-
-  return (
-    <div className="bento-avatar-squircle" title={name && name !== username ? `${name} (@${username})` : `@${username}`}>
-      {!imgError && username ? (
-        <img
-          key={username}
-          src={`/api/avatar?username=${encodeURIComponent(username)}`}
-          alt={name || username}
-          className={`user-avatar-img ${imgLoaded ? 'loaded' : ''}`}
-          loading="lazy"
-          onLoad={() => setImgLoaded(true)}
-          onError={() => setImgError(true)}
-        />
-      ) : null}
-      <span className={`user-avatar-fallback ${imgLoaded ? 'hidden' : ''}`}>{initial}</span>
-    </div>
-  );
 }
 
 function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
   const [policyTab, setPolicyTab] = useState(null);
   const [dataSets, setDataSets] = useState({});
   const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState(initialDemo ? 'overview' : 'upload'); 
+  const [activeTab, setActiveTab] = useState(initialDemo ? 'overview' : 'upload');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [selectedRawFile, setSelectedRawFile] = useState('');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
+    try {
+      return localStorage.getItem('peeksta_sidebar_collapsed') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [handleOverrides, setHandleOverrides] = useState(() => {
+    try {
+      const raw = localStorage.getItem('peeksta_handle_overrides');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [userHandles, setUserHandles] = useState(() => {
+    try {
+      const raw = localStorage.getItem('peeksta_user_handles');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
   const [searchQuery, setSearchQuery] = useState('');
   const [sortOrder, setSortOrder] = useState('az');
   const [toastMessage, setToastMessage] = useState('');
-  const [guideOpen, setGuideOpen] = useState(false);
-  const [showInspector, setShowInspector] = useState(false);
-  const [diagUsername, setDiagUsername] = useState('');
-  const [isDragging, setIsDragging] = useState(false);
-  const [showDiscrepancyModal, setShowDiscrepancyModal] = useState(false);
   const [showTimeMachine, setShowTimeMachine] = useState(false);
   const [showEngagementHub, setShowEngagementHub] = useState(false);
   const [showSecurityScorecard, setShowSecurityScorecard] = useState(false);
@@ -444,153 +366,292 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
   const [whitelist, setWhitelist] = useState(() => getWhitelist());
   const [filterOutWhitelisted, setFilterOutWhitelisted] = useState(false);
   const [zipFileRef, setZipFileRef] = useState(null);
-  const [showChatModal, setShowChatModal] = useState(false);
   const [selectedChatThreadKey, setSelectedChatThreadKey] = useState(null);
+  const [importError, setImportError] = useState(null); // { tone: 'warning'|'error', title, detail }
 
-  // Onboarding modes
-  const [uploadMode, setUploadMode] = useState('smart');
-  const [slotFollowers, setSlotFollowers] = useState(null);
-  const [slotFollowing, setSlotFollowing] = useState(null);
-  const [pasteContent, setPasteContent] = useState('');
-  const [pasteType, setPasteType] = useState('followers');
+  // In-app dialog states (replacing window.confirm / window.prompt)
+  const [showSnapshotPrompt, setShowSnapshotPrompt] = useState(false);
+  const [snapshotDefaultLabel, setSnapshotDefaultLabel] = useState('');
+  const [confirmAction, setConfirmAction] = useState(null); // 'reset' | 'clear' | null
+  const toastTimerRef = useRef(null);
 
+  const showToast = useCallback((msg) => {
+    setToastMessage(msg);
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage('');
+    }, 3200);
+  }, []);
 
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
-  const loadDemoData = () => {
-    const demoFollowing = [
-      { username: 'natgeo', name: 'National Geographic' },
-      { username: 'nasa', name: 'NASA' },
-      { username: 'cristiano', name: 'Cristiano Ronaldo' },
-      { username: 'techcrunch', name: 'TechCrunch' },
-      { username: 'wired', name: 'WIRED' },
-      { username: 'designmilk', name: 'Design Milk' },
-      { username: 'alexperez', name: 'Alex Perez' },
-      { username: 'sarah_adams', name: 'Sarah Adams' },
-      { username: 'david_kim', name: 'David Kim' },
-      { username: 'emilyrose', name: 'Emily Rose' },
-      { username: 'marcus_chen', name: 'Marcus Chen' },
-      { username: 'laura_b', name: 'Laura Bailey' }
-    ];
-    const demoFollowers = [
-      { username: 'alexperez', name: 'Alex Perez' },
-      { username: 'sarah_adams', name: 'Sarah Adams' },
-      { username: 'david_kim', name: 'David Kim' },
-      { username: 'emilyrose', name: 'Emily Rose' },
-      { username: 'alex_rivera_99', name: 'Alex Rivera' },
-      { username: 'sophia_w', name: 'Sophia Walker' },
-      { username: 'mike_t', name: 'Mike Thompson' }
-    ];
-    setDataSets({
-      followers_1: { name: 'followers_1', type: 'users', items: demoFollowers },
-      following: { name: 'following', type: 'users', items: demoFollowing },
-      following_hashtags: { name: 'following_hashtags', type: 'hashtags', items: ['webdesign', 'photography', 'travel', 'architecture', 'minimalism'] },
-      synced_contacts: { name: 'synced_contacts', type: 'contacts', items: [{ name: 'Alex Perez', contactInfo: '+1 555-0192' }, { name: 'David Kim', contactInfo: '+1 555-0843' }] },
-      two_factor_authentication: { name: 'two_factor_authentication', type: 'info', items: [{ label: 'Two-Factor Authentication', value: 'Configured with SMS Verification' }] }
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('peeksta_sidebar_collapsed', String(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
     });
-    const demoMessagesAlex = [
-      {
-        id: 'demo_1',
-        sender: 'Alex Perez',
-        timestamp: Date.now() - 86400000 * 2,
-        formattedTime: '10:14 AM',
-        formattedDate: 'Sep 29, 2026',
-        content: 'Hey! Loved your latest post on the redesign launch',
-        reactions: [{ reaction: 'Like', actor: 'You' }]
-      },
-      {
-        id: 'demo_2',
-        sender: 'You',
-        timestamp: Date.now() - 86400000 * 2 + 120000,
-        formattedTime: '10:16 AM',
-        formattedDate: 'Sep 29, 2026',
-        content: 'Thank you so much Alex! Appreciate the support!',
-        reactions: []
-      },
-      {
-        id: 'demo_3',
-        sender: 'Alex Perez',
-        timestamp: Date.now() - 86400000 + 3600000,
-        formattedTime: '2:30 PM',
-        formattedDate: 'Sep 30, 2026',
-        content: 'Sent you a voice note with feedback on the bento layout',
-        audioFiles: [{ uri: 'demo_voice_note.mp4' }],
-        reactions: [{ reaction: 'Like', actor: 'You' }]
-      },
-      {
-        id: 'demo_4',
-        sender: 'You',
-        timestamp: Date.now() - 3600000 * 4,
-        formattedTime: '3:05 PM',
-        formattedDate: 'Oct 1, 2026',
-        content: 'Got it! Listening to it now, thanks for the detailed notes.',
-        reactions: [{ reaction: '❤️', actor: 'Alex Perez' }]
-      }
-    ];
+  }, []);
 
-    const demoMessagesSarah = [
-      {
-        id: 's_1',
-        sender: 'Sarah Adams',
-        timestamp: Date.now() - 86400000 * 3,
-        formattedTime: '6:20 PM',
-        formattedDate: 'Sep 28, 2026',
-        content: 'Are we still meeting for coffee tomorrow?',
-        reactions: []
-      },
-      {
-        id: 's_2',
-        sender: 'You',
-        timestamp: Date.now() - 86400000 * 3 + 300000,
-        formattedTime: '6:25 PM',
-        formattedDate: 'Sep 28, 2026',
-        content: 'Yes! 10 AM at the usual spot',
-        reactions: [{ reaction: 'Praise', actor: 'Sarah Adams' }]
+  const saveUserHandle = useCallback((displayName, handle) => {
+    const key = String(displayName || '').trim().toLowerCase();
+    if (!key) return;
+    const clean = String(handle || '').trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+    setUserHandles((prev) => {
+      const next = { ...prev };
+      if (clean) next[key] = clean;
+      else delete next[key];
+      try {
+        localStorage.setItem('peeksta_user_handles', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
       }
-    ];
+      return next;
+    });
+  }, []);
 
-    const demoMessagesCommunity = [
-      {
-        id: 'c_1',
-        sender: 'David Kim',
-        timestamp: Date.now() - 86400000 * 5,
-        formattedTime: '11:00 AM',
-        formattedDate: 'Sep 26, 2026',
-        content: 'Welcome everyone to the Design Community group chat!',
-        reactions: [{ reaction: 'Celebrate', actor: 'Emily Rose' }]
-      },
-      {
-        id: 'c_2',
-        sender: 'Emily Rose',
-        timestamp: Date.now() - 86400000 * 5 + 600000,
-        formattedTime: '11:10 AM',
-        formattedDate: 'Sep 26, 2026',
-        content: 'Excited to be here! Check out this link: https://dribbble.com',
-        share: { link: 'https://dribbble.com', shareText: 'Design inspiration on Dribbble' },
-        reactions: [{ reaction: '❤️', actor: 'David Kim' }]
+  const saveHandleOverride = useCallback((threadKey, handle) => {
+    if (!threadKey) return;
+    const clean = String(handle || '').trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+    setHandleOverrides((prev) => {
+      const next = { ...prev };
+      if (clean) next[threadKey] = clean;
+      else delete next[threadKey];
+      try {
+        localStorage.setItem('peeksta_handle_overrides', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
       }
-    ];
+      return next;
+    });
+  }, []);
 
-    setDmThreads([
-      { threadKey: '1', title: 'Alex Perez', participants: ['alexperez', 'You'], messages: demoMessagesAlex, messageCount: 1420, photosCount: 12, videosCount: 2, audioCount: 5, reactionsCount: 18, latestDate: 'Yesterday' },
-      { threadKey: '2', title: 'Sarah Adams', participants: ['sarah_adams', 'You'], messages: demoMessagesSarah, messageCount: 680, photosCount: 4, videosCount: 1, audioCount: 2, reactionsCount: 9, latestDate: '3 days ago' },
-      { threadKey: '3', title: 'Design Community', participants: ['david_kim', 'emilyrose', 'You'], messages: demoMessagesCommunity, messageCount: 412, photosCount: 24, videosCount: 6, audioCount: 8, reactionsCount: 32, latestDate: 'Last week' }
-    ]);
+  const applyPartnerHandleToThreads = useCallback((threads, rawHandle) => {
+    const clean = String(rawHandle || '').trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+    if (!clean || !threads.length) return;
+    setHandleOverrides((prev) => {
+      const next = { ...prev };
+      if (threads.length === 1) {
+        next[threads[0].threadKey] = clean;
+      } else {
+        const lower = clean;
+        const matched = threads.find((t) => {
+          const titleNorm = String(t.title || '').toLowerCase().replace(/[\s._-]+/g, '');
+          const handleNorm = lower.replace(/[\s._-]+/g, '');
+          return titleNorm && handleNorm && (titleNorm.includes(handleNorm) || handleNorm.includes(titleNorm));
+        });
+        if (matched) next[matched.threadKey] = clean;
+        else next[threads[0].threadKey] = clean;
+      }
+      try {
+        localStorage.setItem('peeksta_handle_overrides', JSON.stringify(next));
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+
+  const loadDemoData = useCallback(() => {
+    setDataSets({
+      followers_1: { name: 'followers_1', type: 'users', items: DEMO_FOLLOWERS },
+      following: { name: 'following', type: 'users', items: DEMO_FOLLOWING },
+      following_hashtags: {
+        name: 'following_hashtags',
+        type: 'hashtags',
+        items: ['webdesign', 'photography', 'travel', 'architecture', 'minimalism']
+      },
+      synced_contacts: {
+        name: 'synced_contacts',
+        type: 'contacts',
+        items: [
+          { name: 'Alex Perez', contactInfo: '+1 555-0192' },
+          { name: 'David Kim', contactInfo: '+1 555-0843' }
+        ]
+      },
+      two_factor_authentication: {
+        name: 'two_factor_authentication',
+        type: 'info',
+        items: [{ label: 'Two-Factor Authentication', value: 'Configured with SMS Verification' }]
+      }
+    });
+    setDmThreads(buildDemoThreads());
     setLikedAccounts([
       { username: 'natgeo', count: 184 },
       { username: 'nasa', count: 96 },
       { username: 'wired', count: 64 }
     ]);
     setActiveTab('overview');
-    showToast('Loaded demo dataset successfully!');
+    showToast('Loaded demo dataset successfully.');
+  }, [showToast]);
+
+  const buildArchiveDiagnostic = (stats, sourceLabel) => {
+    const sample = stats.samplePaths.slice(0, 4).join(', ');
+    if (stats.htmlCount > 0 && stats.jsonCount === 0) {
+      return {
+        tone: 'warning',
+        title: `HTML export detected in ${sourceLabel}`,
+        detail: `Found ${stats.htmlCount} HTML file${stats.htmlCount === 1 ? '' : 's'} and 0 JSON files. When downloading from Instagram Accounts Center, choose Format: JSON instead of HTML.`
+      };
+    }
+    if (stats.jsonCount === 0) {
+      return {
+        tone: 'warning',
+        title: `No JSON files found inside ${sourceLabel}`,
+        detail: stats.totalEntries > 0
+          ? `Scanned ${stats.totalEntries} file${stats.totalEntries === 1 ? '' : 's'}${sample ? ` (e.g. ${sample})` : ''}, none ending in .json.`
+          : 'The archive appears to be empty.'
+      };
+    }
+    return {
+      tone: 'warning',
+      title: `No Instagram connection or DM data matched in ${sourceLabel}`,
+      detail: `Scanned ${stats.jsonCount} JSON file${stats.jsonCount === 1 ? '' : 's'}${sample ? ` (e.g. ${sample})` : ''}. Expected followers/following lists, liked_posts.json, or message thread JSONs.`
+    };
   };
+
+  const handleImportFiles = useCallback(
+    async (filesInput, options = {}) => {
+      const files = Array.from(filesInput || []);
+      if (!files.length) return { loadedConnections: 0, loadedDMs: 0, loadedLikes: 0 };
+
+      setLoading(true);
+      setImportError(null);
+
+      const accum = {
+        newSets: {},
+        extractedDMs: [],
+        extractedLikes: [],
+        lastZip: null
+      };
+      const stats = {
+        totalEntries: 0,
+        jsonCount: 0,
+        htmlCount: 0,
+        samplePaths: []
+      };
+
+      try {
+        for (const file of files) {
+          const lowerName = file.name.toLowerCase();
+          if (lowerName.endsWith('.zip')) {
+            const loadedZip = await new JSZip().loadAsync(file);
+            if (!accum.lastZip) accum.lastZip = loadedZip;
+            await scanZipArchive(loadedZip, accum, stats, 0);
+          } else if (lowerName.endsWith('.json')) {
+            stats.totalEntries += 1;
+            stats.jsonCount += 1;
+            if (stats.samplePaths.length < 6) stats.samplePaths.push(file.name);
+            const text = await file.text();
+
+            if (isDmThreadPath(file.name) || lowerName.includes('message') || isLikelyDmThreadJson(text)) {
+              const thread = parseMessageThread(text, file.name);
+              if (thread && thread.messageCount > 0) {
+                accum.extractedDMs.push(thread);
+              }
+            }
+            if (lowerName.includes('liked_posts') || lowerName.includes('likes_media')) {
+              const likes = parseLikedPosts(text);
+              if (likes.length) accum.extractedLikes.push(...likes);
+            }
+
+            const res = processFileContent(file.name, text);
+            if (res && res.items && res.items.length > 0) {
+              accum.newSets[res.name] = res;
+            }
+          } else if (lowerName.endsWith('.html') || lowerName.endsWith('.htm')) {
+            stats.totalEntries += 1;
+            stats.htmlCount += 1;
+            if (stats.samplePaths.length < 6) stats.samplePaths.push(file.name);
+          } else {
+            stats.totalEntries += 1;
+            if (stats.samplePaths.length < 6) stats.samplePaths.push(file.name);
+          }
+        }
+
+        const loadedConnections = Object.keys(accum.newSets).length;
+        const mergedDMs = accum.extractedDMs.length > 0 ? mergeThreadsList(accum.extractedDMs) : [];
+        const loadedDMs = mergedDMs.length;
+        const loadedLikes = accum.extractedLikes.length;
+
+        if (loadedDMs > 0) {
+          setDmThreads((prev) => mergeThreadsList([...prev, ...mergedDMs]));
+          if (options.partnerHandle) {
+            applyPartnerHandleToThreads(mergedDMs, options.partnerHandle);
+          }
+          if (accum.lastZip) setZipFileRef(accum.lastZip);
+          showToast(`Loaded ${loadedDMs} DM conversation${loadedDMs === 1 ? '' : 's'}.`);
+        }
+
+        if (loadedLikes > 0) {
+          setLikedAccounts(accum.extractedLikes);
+        }
+
+        if (loadedConnections > 0) {
+          setDataSets((prev) => ({ ...prev, ...accum.newSets }));
+          showToast(`Loaded ${loadedConnections} connection list${loadedConnections === 1 ? '' : 's'}.`);
+        }
+
+        if (loadedDMs > 0 && (options.redirectToDms || loadedConnections === 0)) {
+          setActiveTab('dms');
+        } else if (loadedConnections > 0) {
+          setActiveTab('overview');
+        }
+
+        if (loadedConnections === 0 && loadedDMs === 0 && loadedLikes === 0) {
+          const sourceLabel = files.length === 1 ? files[0].name : `${files.length} selected files`;
+          const diag = buildArchiveDiagnostic(stats, sourceLabel);
+          setImportError(diag);
+          showToast(diag.title);
+        }
+
+        return { loadedConnections, loadedDMs, loadedLikes };
+      } catch (err) {
+        console.error(err);
+        const errorState = {
+          tone: 'error',
+          title: 'Failed to read archive file',
+          detail: err?.message
+            ? `${err.message}. Please confirm the file is a valid, non-corrupted ZIP or JSON export.`
+            : 'Please confirm the file is a valid, non-corrupted ZIP or JSON export.'
+        };
+        setImportError(errorState);
+        showToast('Failed to read archive. Please ensure it is a valid export.');
+        return { loadedConnections: 0, loadedDMs: 0, loadedLikes: 0 };
+      } finally {
+        setLoading(false);
+      }
+    },
+    [applyPartnerHandleToThreads, showToast]
+  );
+
+  const handleZipUpload = useCallback(
+    async (e) => handleImportFiles(e.target?.files || []),
+    [handleImportFiles]
+  );
+
+  const handleMultiUpload = useCallback(
+    async (e) => handleImportFiles(e.target?.files || []),
+    [handleImportFiles]
+  );
 
   // Auto-load demo when launched from landing page
   useEffect(() => {
     if (initialDemo) {
-      const t = setTimeout(() => loadDemoData(), 80);
+      const t = setTimeout(() => loadDemoData(), 60);
       return () => clearTimeout(t);
     }
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [initialDemo, loadDemoData]);
 
   // Auto-process a file passed from the landing page upload picker
   useEffect(() => {
@@ -602,14 +663,9 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
       } else {
         handleMultiUpload({ target: { files: [f] } });
       }
-    }, 80);
+    }, 60);
     return () => clearTimeout(t);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 3200);
-  };
+  }, [preloadedFile, handleZipUpload, handleMultiUpload]);
 
   const toggleWhitelist = (handle) => {
     if (!handle) return;
@@ -628,264 +684,11 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
     });
   };
 
-  const handleSaveSnapshot = async () => {
-    if (!insights.followers.length && !insights.following.length) {
-      showToast('No connection data loaded to snapshot.');
-      return;
-    }
-    const defaultLabel = `Export - ${new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
-    const label = prompt("Enter a label for this snapshot:", defaultLabel);
-    if (label === null) return;
-    try {
-      await saveSnapshot({
-        label: label.trim() || defaultLabel,
-        followers: insights.followers,
-        following: insights.following,
-      });
-      showToast('Saved snapshot to Time-Machine!');
-    } catch (e) {
-      showToast('Error saving snapshot.');
-    }
-  };
-
-  const handleLoadSnapshotIntoStudio = (snapshot) => {
-    if (!snapshot) return;
-    setDataSets({
-      followers_1: { name: 'followers_1', type: 'users', items: snapshot.followers || [] },
-      following: { name: 'following', type: 'users', items: snapshot.following || [] }
-    });
-    showToast(`Loaded "${snapshot.label}" into Studio!`);
-  };
-
-  const processFileContent = (fileName, content) => {
-    const baseName = fileName.split(/[/\\]/).pop().replace(/\.json$/i, '');
-    const lower = baseName.toLowerCase();
-
-    // 1. Filter out irrelevant system/media files
-    if (!isValidArchiveFile(baseName)) {
-      return null;
-    }
-
-    // 2. Hashtags (following_hashtags.json)
-    if (lower.includes('hashtag')) {
-      const hashtags = parseHashtags(content);
-      return { name: baseName, type: 'hashtags', items: hashtags };
-    }
-
-    // 3. Synced Contacts (synced_contacts.json)
-    if (lower.includes('contact')) {
-      const contacts = parseSyncedContacts(content);
-      return { name: baseName, type: 'contacts', items: contacts };
-    }
-
-    // 4. Info / Settings / Security / Profile Changes / Autofill
-    const isInfoFile = [
-      'personal_information',
-      'profile_changes',
-      'instagram_profile_information',
-      'profile_information',
-      'two_factor',
-      'two_factor_authentication',
-      'autofill_information',
-      'autofill'
-    ].some(p => lower.includes(p));
-
-    if (isInfoFile) {
-      const records = parseInfoRecords(content, baseName);
-      return { name: baseName, type: 'info', items: records };
-    }
-
-    // 5. Followers, following, and other connection user account lists
-    const users = parseInstagramAccounts(content);
-    return { name: baseName, type: 'users', items: users };
-  };
-
-  // 1. Smart ZIP Upload
-  const handleZipUpload = async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setLoading(true);
-    try {
-      const zip = new JSZip();
-      const loadedZip = await zip.loadAsync(file);
-      const newSets = {};
-
-      const paths = Object.keys(loadedZip.files).filter(
-        (p) => !loadedZip.files[p].dir && p.toLowerCase().endsWith('.json')
-      );
-
-      // Prioritize files in connections/followers_and_following
-      paths.sort((a, b) => {
-        const aConn = a.toLowerCase().includes('followers_and_following') ? 1 : 0;
-        const bConn = b.toLowerCase().includes('followers_and_following') ? 1 : 0;
-        return aConn - bConn;
-      });
-
-      const extractedDMs = [];
-      let extractedLikes = [];
-
-      for (const relativePath of paths) {
-        const lower = relativePath.toLowerCase();
-
-        // 1. Detect DM messages (messages/inbox/.../*.json)
-        if (lower.includes('inbox') && lower.endsWith('.json')) {
-          try {
-            const content = await loadedZip.files[relativePath].async('string');
-            const thread = parseMessageThread(content, relativePath);
-            if (thread && thread.messageCount > 0) {
-              extractedDMs.push(thread);
-            }
-          } catch (e) {
-            console.warn('Skipping unreadable DM thread:', relativePath, e);
-          }
-          continue;
-        }
-
-        // 2. Detect Liked Posts (liked_posts.json)
-        if (lower.includes('liked_posts') || lower.includes('likes_media_likes')) {
-          try {
-            const content = await loadedZip.files[relativePath].async('string');
-            const likes = parseLikedPosts(content);
-            if (likes.length) extractedLikes = likes;
-          } catch (e) {
-            console.warn('Skipping unreadable liked posts:', relativePath, e);
-          }
-        }
-
-        const content = await loadedZip.files[relativePath].async('string');
-        const res = processFileContent(relativePath, content);
-        if (res && res.items && res.items.length > 0) {
-          newSets[res.name] = res;
-        }
-      }
-
-      if (extractedDMs.length > 0) {
-        const mergedDMs = mergeThreadsList(extractedDMs);
-        setDmThreads((prev) => mergeThreadsList([...prev, ...mergedDMs]));
-        setZipFileRef(loadedZip);
-        showToast(`Loaded ${mergedDMs.length} DM conversations!`);
-        setActiveTab('dms');
-      }
-      if (extractedLikes.length > 0) {
-        setLikedAccounts(extractedLikes);
-      }
-
-      if (Object.keys(newSets).length > 0) {
-        setDataSets((prev) => ({ ...prev, ...newSets }));
-        showToast(`Loaded ${Object.keys(newSets).length} connection lists!`);
-        if (extractedDMs.length === 0) {
-          setActiveTab('overview');
-        }
-      }
-
-      if (Object.keys(newSets).length === 0 && extractedDMs.length === 0 && extractedLikes.length === 0) {
-        alert("No valid Instagram connection or message files found in this ZIP archive. Make sure you select JSON format when downloading your export from Instagram.");
-      }
-    } catch (err) {
-      console.error(err);
-      alert("Failed to read ZIP archive. Please ensure it's a valid file.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // 2. Multi-File JSON Upload
-  const handleMultiUpload = async (e) => {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    setLoading(true);
-    const newSets = {};
-    const extractedDMs = [];
-    for (const file of files) {
-      if (file.name.toLowerCase().endsWith('.json')) {
-        const text = await file.text();
-        const lower = file.name.toLowerCase();
-
-        if (lower.includes('inbox') || lower.includes('message')) {
-          const thread = parseMessageThread(text, file.name);
-          if (thread && thread.messageCount > 0) {
-            extractedDMs.push(thread);
-          }
-        }
-        if (lower.includes('liked_posts') || lower.includes('likes_media')) {
-          const likes = parseLikedPosts(text);
-          if (likes.length) setLikedAccounts(likes);
-        }
-
-        const res = processFileContent(file.name, text);
-        if (res && res.items && res.items.length > 0) {
-          newSets[res.name] = res;
-        }
-      }
-    }
-
-    if (extractedDMs.length > 0) {
-      setDmThreads((prev) => mergeThreadsList([...prev, ...extractedDMs]));
-      showToast(`Loaded ${extractedDMs.length} DM conversations!`);
-      setActiveTab('dms');
-    }
-
-    if (Object.keys(newSets).length > 0) {
-      setDataSets((prev) => ({ ...prev, ...newSets }));
-      showToast(`Loaded ${Object.keys(newSets).length} connection files!`);
-      if (extractedDMs.length === 0) {
-        setActiveTab('overview');
-      }
-    }
-
-    setLoading(false);
-  };
-
-  // 3. Slot Uploads
-  const handleSlotUpload = async (e, type) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await file.text();
-    const res = processFileContent(file.name, text);
-    if (res) {
-      if (type === 'followers') {
-        setSlotFollowers({ name: res.name, items: res.items });
-      } else {
-        setSlotFollowing({ name: res.name, items: res.items });
-      }
-    }
-  };
-
-  const confirmSlotUpload = () => {
-    if (!slotFollowers || !slotFollowing) return;
-    setDataSets({
-      followers_1: { name: 'followers_1', type: 'users', items: slotFollowers.items },
-      following: { name: 'following', type: 'users', items: slotFollowing.items },
-    });
-    showToast("Followers and Following data loaded!");
-  };
-
-  // 4. Direct JSON Paste
-  const handlePasteSubmit = () => {
-    if (!pasteContent.trim()) return;
-    const users = parseInstagramAccounts(pasteContent);
-    if (users.length === 0) {
-      alert("No usernames could be detected in the pasted text.");
-      return;
-    }
-    if (pasteType === 'followers') {
-      setSlotFollowers({ name: 'pasted_followers', items: users });
-      setUploadMode('slots');
-      showToast(`Extracted ${users.length} followers from text!`);
-    } else {
-      setSlotFollowing({ name: 'pasted_following', items: users });
-      setUploadMode('slots');
-      showToast(`Extracted ${users.length} following from text!`);
-    }
-  };
-
-  // Computed Network Intelligence
+  // Computed Audience Insights
   const insights = useMemo(() => {
     const followersAccum = [];
     const followingAccum = [];
     const extraFiles = {};
-
-    // 1. Build a global username -> display name dictionary from all user files
     const globalNameMap = new Map();
 
     Object.keys(dataSets).forEach((key) => {
@@ -893,7 +696,6 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
       const fileData = dataSets[key];
       const items = Array.isArray(fileData) ? fileData : fileData.items || [];
 
-      // Collect known display names
       if (fileData.type === 'users') {
         items.forEach((it) => {
           const u = typeof it === 'string' ? it : it.username;
@@ -904,7 +706,6 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
         });
       }
 
-      // Strict matching for core followers and following lists
       const isFollowers = isFollowersFile(trimmed);
       const isFollowing = isFollowingFile(trimmed);
 
@@ -917,14 +718,14 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
       }
     });
 
-    // Helper to normalize an item into { username, name }
     const normalizeUser = (item) => {
       const username = typeof item === 'string' ? item : item.username;
-      const name = globalNameMap.get(username) || (typeof item === 'object' && item.name ? item.name : username);
+      const name =
+        globalNameMap.get(username) ||
+        (typeof item === 'object' && item.name ? item.name : username);
       return { username, name };
     };
 
-    // Maps keyed by username
     const followersMap = new Map();
     followersAccum.forEach((it) => {
       const u = typeof it === 'string' ? it : it.username;
@@ -937,26 +738,21 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
       if (u && !followingMap.has(u)) followingMap.set(u, normalizeUser(it));
     });
 
-    // Accounts you follow who do NOT follow back
     const notFollowingMeBack = [];
     followingMap.forEach((userObj, u) => {
       if (!followersMap.has(u)) notFollowingMeBack.push(userObj);
     });
 
-    // Accounts who follow you whom you do NOT follow back
     const imNotFollowingBack = [];
     followersMap.forEach((userObj, u) => {
       if (!followingMap.has(u)) imNotFollowingBack.push(userObj);
     });
 
-    // Mutual friends
     const mutuals = [];
     followingMap.forEach((userObj, u) => {
       if (followersMap.has(u)) mutuals.push(userObj);
     });
 
-    // Cross-file ghost / deactivated candidates:
-    // Accounts appearing in other lists (e.g. close_friends, hide_story_from) but missing from following/followers
     const ghostCandidates = [];
     const seenGhost = new Set();
     Object.keys(extraFiles).forEach((fileKey) => {
@@ -968,7 +764,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             seenGhost.add(u);
             ghostCandidates.push({
               username: u,
-              name: typeof item === 'object' && item.name ? item.name : (globalNameMap.get(u) || u),
+              name: typeof item === 'object' && item.name ? item.name : globalNameMap.get(u) || u,
               source: fileKey
             });
           }
@@ -976,7 +772,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
       }
     });
 
-    const hashtagsCount = extraFiles['following_hashtags']?.items?.length || 0;
+    const hashtagsCount = extraFiles.following_hashtags?.items?.length || 0;
 
     return {
       followers: Array.from(followersMap.values()),
@@ -994,22 +790,44 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
     };
   }, [dataSets]);
 
-  // Current file data when viewing extra tabs
-  const currentExtraData = useMemo(() => {
-    if (activeTab === 'extra' && selectedRawFile && insights.extraFiles[selectedRawFile]) {
-      const data = insights.extraFiles[selectedRawFile];
-      if (Array.isArray(data)) return { type: 'users', items: data };
-      return data;
+  const handleOpenSnapshotPrompt = () => {
+    if (!insights.followers.length && !insights.following.length) {
+      showToast('No connection data loaded to snapshot.');
+      return;
     }
-    return null;
-  }, [activeTab, selectedRawFile, insights]);
+    const label = `Export - ${new Date().toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    })}`;
+    setSnapshotDefaultLabel(label);
+    setShowSnapshotPrompt(true);
+  };
 
-  // Security & Privacy Health Scorecard computation
-  const securityData = useMemo(() => {
-    return computeSecurityHealth(dataSets);
-  }, [dataSets]);
+  const handleConfirmSnapshotSave = async (label) => {
+    try {
+      await saveSnapshot({
+        label: label.trim() || snapshotDefaultLabel || 'Export Snapshot',
+        followers: insights.followers,
+        following: insights.following
+      });
+      showToast('Saved snapshot to Time-Machine.');
+    } catch {
+      showToast('Error saving snapshot.');
+    }
+  };
 
-  // Whitelisted accounts list
+  const handleLoadSnapshotIntoStudio = (snapshot) => {
+    if (!snapshot) return;
+    setDataSets({
+      followers_1: { name: 'followers_1', type: 'users', items: snapshot.followers || [] },
+      following: { name: 'following', type: 'users', items: snapshot.following || [] }
+    });
+    showToast(`Loaded "${snapshot.label}" into Workspace.`);
+  };
+
+  const securityData = useMemo(() => computeSecurityHealth(dataSets), [dataSets]);
+
   const whitelistedAccounts = useMemo(() => {
     const list = [];
     const seen = new Set();
@@ -1029,20 +847,15 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
     return list;
   }, [insights, whitelist]);
 
-  const whitelistedInNotFollowingCount = useMemo(() => {
-    return insights.notFollowingMeBack.filter((u) =>
-      whitelist.has((typeof u === 'string' ? u : u.username).toLowerCase())
-    ).length;
-  }, [insights.notFollowingMeBack, whitelist]);
-
-  // Active items list (users, hashtags, or contacts)
   const activeItems = useMemo(() => {
     let items = [];
     if (activeTab === 'whitelist') {
       items = whitelistedAccounts;
     } else if (activeTab === 'not_following_back') {
       items = filterOutWhitelisted
-        ? insights.notFollowingMeBack.filter((u) => !whitelist.has((typeof u === 'string' ? u : u.username).toLowerCase()))
+        ? insights.notFollowingMeBack.filter(
+            (u) => !whitelist.has((typeof u === 'string' ? u : u.username).toLowerCase())
+          )
         : insights.notFollowingMeBack;
     } else if (activeTab === 'fans') {
       items = insights.imNotFollowingBack;
@@ -1052,298 +865,300 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
       items = insights.followers;
     } else if (activeTab === 'following_all') {
       items = insights.following;
-    } else if (currentExtraData) {
-      items = currentExtraData.items || [];
     }
 
-    // Filter by query
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
-      if (currentExtraData?.type === 'contacts') {
-        items = items.filter(
-          (c) =>
-            (c.name && c.name.toLowerCase().includes(q)) ||
-            (c.contactInfo && c.contactInfo.toLowerCase().includes(q))
-        );
-      } else if (currentExtraData?.type === 'info') {
-        items = items.filter(
-          (r) =>
-            (r.label && r.label.toLowerCase().includes(q)) ||
-            (r.value && r.value.toLowerCase().includes(q))
-        );
-      } else if (currentExtraData?.type === 'hashtags') {
-        items = items.filter((h) => typeof h === 'string' && h.toLowerCase().includes(q));
-      } else {
-        items = items.filter((u) => {
-          const uname = (typeof u === 'string' ? u : u.username || '').toLowerCase();
-          const pname = (typeof u === 'string' ? '' : u.name || '').toLowerCase();
-          return uname.includes(q) || pname.includes(q);
-        });
-      }
+      items = items.filter((u) => {
+        const uname = (typeof u === 'string' ? u : u.username || '').toLowerCase();
+        const pname = (typeof u === 'string' ? '' : u.name || '').toLowerCase();
+        return uname.includes(q) || pname.includes(q);
+      });
     }
 
-    // Sort order
     const sorted = [...items];
-    if (currentExtraData?.type === 'contacts') {
-      if (sortOrder === 'az') sorted.sort((a, b) => a.name.localeCompare(b.name));
-      else if (sortOrder === 'za') sorted.sort((a, b) => b.name.localeCompare(a.name));
-    } else if (currentExtraData?.type === 'info') {
-      if (sortOrder === 'az') sorted.sort((a, b) => a.label.localeCompare(b.label));
-      else if (sortOrder === 'za') sorted.sort((a, b) => b.label.localeCompare(a.label));
-    } else if (currentExtraData?.type === 'hashtags') {
-      if (sortOrder === 'az') sorted.sort((a, b) => a.localeCompare(b));
-      else if (sortOrder === 'za') sorted.sort((a, b) => b.localeCompare(a));
-    } else {
-      if (sortOrder === 'az') {
-        sorted.sort((a, b) => {
-          const nameA = (typeof a === 'string' ? a : a.name || a.username || '');
-          const nameB = (typeof b === 'string' ? b : b.name || b.username || '');
-          return nameA.localeCompare(nameB);
-        });
-      } else if (sortOrder === 'za') {
-        sorted.sort((a, b) => {
-          const nameA = (typeof a === 'string' ? a : a.name || a.username || '');
-          const nameB = (typeof b === 'string' ? b : b.name || b.username || '');
-          return nameB.localeCompare(nameA);
-        });
-      }
-    }
+    sorted.sort((a, b) => {
+      const nameA = typeof a === 'string' ? a : a.name || a.username || '';
+      const nameB = typeof b === 'string' ? b : b.name || b.username || '';
+      return sortOrder === 'az' ? nameA.localeCompare(nameB) : nameB.localeCompare(nameA);
+    });
 
     return sorted;
-  }, [activeTab, currentExtraData, insights, searchQuery, sortOrder]);
+  }, [activeTab, insights, whitelistedAccounts, filterOutWhitelisted, whitelist, searchQuery, sortOrder]);
 
-  // Diagnostic Lookup Status
-  const diagnosticResult = useMemo(() => {
-    if (!diagUsername.trim()) return null;
-    const handle = cleanUsername(diagUsername);
-    if (!handle) return { status: 'invalid', message: 'Enter a valid Instagram username format.' };
-
-    const inFollowing = insights.following.some(u => (typeof u === 'string' ? u : u.username) === handle);
-    const inFollowers = insights.followers.some(u => (typeof u === 'string' ? u : u.username) === handle);
-
-    return {
-      handle,
-      inFollowing,
-      inFollowers,
-      status:
-        inFollowing && inFollowers
-          ? 'mutual'
-          : inFollowing && !inFollowers
-          ? 'not_following_back'
-          : !inFollowing && inFollowers
-          ? 'fan'
-          : 'not_found',
-    };
-  }, [diagUsername, insights]);
-
-  // Export Actions
   const copyAllItems = () => {
     if (!activeItems.length) return;
-    let text = '';
-    if (currentExtraData?.type === 'contacts') {
-      text = activeItems.map((c) => `${c.name}: ${c.contactInfo}`).join('\n');
-    } else if (currentExtraData?.type === 'hashtags') {
-      text = activeItems.map((h) => `#${h}`).join('\n');
-    } else if (currentExtraData?.type === 'info') {
-      text = activeItems.map((r) => `${r.label}: ${r.value}${r.date ? ` (Recorded: ${r.date})` : ''}`).join('\n');
-    } else {
-      text = activeItems.map((u) => {
+    const text = activeItems
+      .map((u) => {
         const username = typeof u === 'string' ? u : u.username;
         const name = typeof u === 'string' ? '' : u.name;
         return name && name !== username ? `${name} (@${username})` : `@${username}`;
-      }).join('\n');
+      })
+      .join('\n');
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(text);
+      showToast(`Copied ${activeItems.length} handles to clipboard.`);
+    } else {
+      showToast('Clipboard unavailable in this browser context.');
     }
-    navigator.clipboard.writeText(text);
-    showToast(`Copied ${activeItems.length} items to clipboard!`);
   };
 
   const exportCsv = () => {
     if (!activeItems.length) return;
-    let rows = [];
-    if (currentExtraData?.type === 'contacts') {
-      rows = ['Name,Contact Information', ...activeItems.map((c) => `"${c.name}","${c.contactInfo}"`)];
-    } else if (currentExtraData?.type === 'hashtags') {
-      rows = ['Hashtag,Explore URL', ...activeItems.map((h) => `"#${h}","https://www.instagram.com/explore/tags/${h}/"`)];
-    } else if (currentExtraData?.type === 'info') {
-      rows = ['Field / Label,Value,Date', ...activeItems.map((r) => `"${r.label}","${r.value.replace(/"/g, '""')}","${r.date || ''}"`)];
-    } else {
-      rows = [
-        'Profile Name,Username,Instagram URL',
-        ...activeItems.map((u) => {
-          const username = typeof u === 'string' ? u : u.username;
-          const name = typeof u === 'string' ? '' : u.name || '';
-          return `"${name.replace(/"/g, '""')}","${username}","https://www.instagram.com/${username}/"`;
-        })
-      ];
-    }
+    const rows = [
+      'Profile Name,Username,Instagram URL',
+      ...activeItems.map((u) => {
+        const username = typeof u === 'string' ? u : u.username;
+        const name = typeof u === 'string' ? '' : u.name || '';
+        return `"${name.replace(/"/g, '""')}","${username}","https://www.instagram.com/${username}/"`;
+      })
+    ];
 
     const blob = new Blob([rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${activeTab === 'extra' ? selectedRawFile : activeTab}_export.csv`;
+    link.download = `${activeTab}_export.csv`;
     link.click();
-    showToast('Downloaded CSV export!');
+    URL.revokeObjectURL(url);
+    showToast('Downloaded CSV export.');
+  };
+
+  const handleConfirmAction = async () => {
+    if (confirmAction === 'reset') {
+      setDataSets({});
+      setDmThreads([]);
+      setLikedAccounts([]);
+      setZipFileRef(null);
+      setActiveTab('upload');
+      showToast('Session reset.');
+    } else if (confirmAction === 'clear') {
+      await clearAllStoredData();
+      setDataSets({});
+      setDmThreads([]);
+      setLikedAccounts([]);
+      setZipFileRef(null);
+      setWhitelist(new Set());
+      setActiveTab('upload');
+      showToast('All local data deleted.');
+    }
   };
 
   const hasData = Object.keys(dataSets).length > 0;
-  const extraKeys = Object.keys(insights.extraFiles);
-
-  const formatTitle = (key) =>
-    key.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-
-  const getItemCount = (fileObj) => {
-    if (!fileObj) return 0;
-    if (Array.isArray(fileObj)) return fileObj.length;
-    return fileObj.items ? fileObj.items.length : 0;
+  const VIEW_TITLES = {
+    overview: 'Workspace Overview',
+    not_following_back: 'Non-Followers',
+    mutuals: 'Mutual Friends',
+    fans: 'Fans & Admirers',
+    whitelist: 'VIP Whitelist',
+    following_all: 'All Following',
+    followers_all: 'All Followers',
+    dms: 'DMs & Messages',
+    upload: 'Import Archive'
   };
-  return (
-    <div className="bento-shell">
-      {/* Mobile Sidebar Overlay */}
-      <div
-        className={`sidebar-overlay ${sidebarOpen ? 'active' : ''}`}
-        role="button"
-        tabIndex={0}
-        aria-label="Close sidebar"
-        onClick={() => setSidebarOpen(false)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { e.preventDefault(); setSidebarOpen(false); } }}
-      />
+  const topbarTitle =
+    activeTab === 'dms'
+      ? VIEW_TITLES.dms
+      : !hasData
+        ? 'Peeksta Workspace'
+        : VIEW_TITLES[activeTab] || VIEW_TITLES.overview;
 
-      {/* --- Bento Sidebar --- */}
+  return (
+    <div className={`bento-shell ${sidebarCollapsed ? 'is-sidebar-collapsed' : ''}`}>
+      {/* Mobile Sidebar Backdrop */}
+      {sidebarOpen ? (
+        <div
+          className="sidebar-overlay active"
+          role="button"
+          tabIndex={0}
+          aria-label="Close sidebar"
+          onClick={() => setSidebarOpen(false)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
+              e.preventDefault();
+              setSidebarOpen(false);
+            }
+          }}
+        />
+      ) : null}
+
+      {/* --- Calm Editorial Sidebar Rail --- */}
       <aside className={`bento-sidebar ${sidebarOpen ? 'mobile-open' : ''}`}>
-        {/* Brand */}
         <div className="bento-brand">
-          <div
+          <button
+            type="button"
             className="brand-identity"
-            role="button"
-            tabIndex={0}
-            onClick={() => { setActiveTab('overview'); setSidebarOpen(false); }}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('overview'); setSidebarOpen(false); } }}
+            onClick={() => {
+              setActiveTab('overview');
+              setSidebarOpen(false);
+            }}
           >
-            <div className="brand-logo-gem">
-              {/* Peeksta logo: circle ring + center dot (Instagram-style) */}
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <circle cx="8" cy="8" r="5.5" stroke="white" strokeWidth="1.6" fill="none"/>
-                <circle cx="8" cy="8" r="2.2" fill="white"/>
-              </svg>
-            </div>
+            <PeekstaLogo size={26} />
             <div className="brand-text-wrap">
               <span className="brand-app-name">Peeksta</span>
-              <span className="brand-subtext">Network Intelligence</span>
+              <span className="brand-subtext">Audience &amp; DM Insights</span>
             </div>
-          </div>
-          <button className="sidebar-close-btn" onClick={() => setSidebarOpen(false)} aria-label="Close sidebar">
-            <IconClose size={13} />
+          </button>
+          <button
+            type="button"
+            className="desktop-sidebar-toggle"
+            onClick={toggleSidebarCollapsed}
+            aria-label={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
+            aria-pressed={sidebarCollapsed}
+            title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          >
+            {sidebarCollapsed ? <IconPanelLeftOpen size={15} /> : <IconPanelLeftClose size={15} />}
+          </button>
+          <button
+            type="button"
+            className="sidebar-close-btn"
+            onClick={() => setSidebarOpen(false)}
+            aria-label="Close sidebar"
+          >
+            <IconClose size={15} />
           </button>
         </div>
 
-        {/* Navigation Sections (All 100% Vector SVG Icons) */}
-        <div className="bento-nav-section">
-          <div className="nav-section-label">General</div>
+        <nav className="bento-nav-section" aria-label="Workspace navigation">
+          <div className="nav-section-label">Audience</div>
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'overview' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('overview'); setSidebarOpen(false); }}
+            onClick={() => {
+              setActiveTab('overview');
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconDashboard size={15} /></span>
+              <span className="nav-item-icon">
+                <IconDashboard size={16} />
+              </span>
               <span>Dashboard</span>
             </div>
           </button>
 
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'not_following_back' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('not_following_back'); setSidebarOpen(false); }}
+            onClick={() => {
+              setActiveTab('not_following_back');
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconUserMinus size={15} /></span>
+              <span className="nav-item-icon">
+                <IconUserMinus size={16} />
+              </span>
               <span>Non-Followers</span>
             </div>
-            {hasData && (
+            {hasData ? (
               <span className="nav-counter-pill alert-rose">
                 {insights.notFollowingMeBack.length}
               </span>
-            )}
+            ) : null}
           </button>
 
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'mutuals' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('mutuals'); setSidebarOpen(false); }}
+            onClick={() => {
+              setActiveTab('mutuals');
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconUsers size={15} /></span>
+              <span className="nav-item-icon">
+                <IconUsers size={16} />
+              </span>
               <span>Mutual Friends</span>
             </div>
-            {hasData && (
-              <span className="nav-counter-pill alert-green">
-                {insights.mutuals.length}
-              </span>
-            )}
+            {hasData ? (
+              <span className="nav-counter-pill alert-green">{insights.mutuals.length}</span>
+            ) : null}
           </button>
 
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'fans' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('fans'); setSidebarOpen(false); }}
+            onClick={() => {
+              setActiveTab('fans');
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconUserCheck size={15} /></span>
-              <span>Fans & Admirers</span>
-            </div>
-            {hasData && (
-              <span className="nav-counter-pill">
-                {insights.imNotFollowingBack.length}
+              <span className="nav-item-icon">
+                <IconUserCheck size={16} />
               </span>
-            )}
+              <span>Fans &amp; Admirers</span>
+            </div>
+            {hasData ? (
+              <span className="nav-counter-pill">{insights.imNotFollowingBack.length}</span>
+            ) : null}
           </button>
 
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'whitelist' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('whitelist'); setSidebarOpen(false); }}
+            onClick={() => {
+              setActiveTab('whitelist');
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconStar size={15} /></span>
+              <span className="nav-item-icon">
+                <IconStar size={16} />
+              </span>
               <span>VIP Whitelist</span>
             </div>
-            {whitelist.size > 0 && (
-              <span className="nav-counter-pill alert-amber">
-                {whitelist.size}
-              </span>
-            )}
+            {whitelist.size > 0 ? (
+              <span className="nav-counter-pill alert-amber">{whitelist.size}</span>
+            ) : null}
           </button>
 
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'following_all' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('following_all'); setSidebarOpen(false); }}
+            onClick={() => {
+              setActiveTab('following_all');
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconUsers size={15} /></span>
+              <span className="nav-item-icon">
+                <IconUsers size={16} />
+              </span>
               <span>All Following</span>
             </div>
-            {hasData && <span className="nav-counter-pill">{insights.following.length}</span>}
+            {hasData ? (
+              <span className="nav-counter-pill">{insights.following.length}</span>
+            ) : null}
           </button>
 
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'followers_all' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('followers_all'); setSidebarOpen(false); }}
+            onClick={() => {
+              setActiveTab('followers_all');
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconUsers size={15} /></span>
+              <span className="nav-item-icon">
+                <IconUsers size={16} />
+              </span>
               <span>All Followers</span>
             </div>
-            {hasData && <span className="nav-counter-pill">{insights.followers.length}</span>}
+            {hasData ? (
+              <span className="nav-counter-pill">{insights.followers.length}</span>
+            ) : null}
           </button>
 
-          <div className="nav-section-label" style={{ marginTop: '10px' }}>AI Tools & Activity</div>
-          <button
-            className="nav-item-btn"
-            onClick={() => { setShowReviewQueue(true); setSidebarOpen(false); }}
-          >
-            <div className="nav-item-content">
-              <span className="nav-item-icon"><IconZap size={15} /></span>
-              <span>Fast Review Queue</span>
-            </div>
-          </button>
+          <div className="nav-section-label" style={{ marginTop: '12px' }}>
+            Workspace Tools
+          </div>
 
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'dms' ? 'active' : ''}`}
             onClick={() => {
               setActiveTab('dms');
@@ -1351,33 +1166,66 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconMessage size={15} /></span>
-              <span>DMs & Messages</span>
+              <span className="nav-item-icon">
+                <IconMessage size={16} />
+              </span>
+              <span>DMs &amp; Messages</span>
             </div>
-            {dmThreads.length > 0 && <span className="nav-counter-pill">{dmThreads.length}</span>}
+            {dmThreads.length > 0 ? (
+              <span className="nav-counter-pill">{dmThreads.length}</span>
+            ) : null}
           </button>
 
           <button
+            type="button"
             className="nav-item-btn"
-            onClick={() => { setShowTimeMachine(true); setSidebarOpen(false); }}
+            onClick={() => {
+              setShowReviewQueue(true);
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconClock size={15} /></span>
+              <span className="nav-item-icon">
+                <IconListChecks size={16} />
+              </span>
+              <span>Fast Review Queue</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="nav-item-btn"
+            onClick={() => {
+              setShowTimeMachine(true);
+              setSidebarOpen(false);
+            }}
+          >
+            <div className="nav-item-content">
+              <span className="nav-item-icon">
+                <IconClock size={16} />
+              </span>
               <span>Time-Machine</span>
             </div>
           </button>
 
           <button
+            type="button"
             className="nav-item-btn"
-            onClick={() => { setShowSecurityScorecard(true); setSidebarOpen(false); }}
+            onClick={() => {
+              setShowSecurityScorecard(true);
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconShield size={15} /></span>
+              <span className="nav-item-icon">
+                <IconShield size={16} />
+              </span>
               <span>Security Audit</span>
             </div>
           </button>
 
           <button
+            type="button"
             className="nav-item-btn"
             onClick={() => {
               setInspectorInitialHandle('');
@@ -1386,244 +1234,166 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconSearch size={15} /></span>
+              <span className="nav-item-icon">
+                <IconSearch size={16} />
+              </span>
               <span>Profile Inspector</span>
             </div>
           </button>
 
           <button
+            type="button"
             className={`nav-item-btn ${activeTab === 'upload' ? 'active' : ''}`}
-            onClick={() => { setActiveTab('upload'); setSidebarOpen(false); }}
+            onClick={() => {
+              setActiveTab('upload');
+              setSidebarOpen(false);
+            }}
           >
             <div className="nav-item-content">
-              <span className="nav-item-icon"><IconUpload size={15} /></span>
+              <span className="nav-item-icon">
+                <IconUpload size={16} />
+              </span>
               <span>Import Archive</span>
             </div>
           </button>
-        </div>
+        </nav>
 
-        {/* Sidebar Bottom AI Pro Card */}
+        {/* Sidebar Compact Footer */}
         <div className="sidebar-bottom-card">
-          <div className="card-pro-title">
-            <IconShield size={14} />
-            <span>AI Network Engine</span>
+          <div className="sidebar-local-pill">
+            <IconShield size={13} />
+            <span>100% Local Processing</span>
           </div>
-          <p className="card-pro-desc">
-            Everything is processed on your device. Nothing is uploaded to any server.
-          </p>
+
           {hasData ? (
-            <button
-              className="bento-btn bento-btn-danger bento-btn-sm"
-              style={{ width: '100%', borderRadius: 'var(--bento-radius-md)' }}
-              onClick={() => {
-                if (confirm("Reset current session and switch archive?")) {
-                  setDataSets({});
-                  setSlotFollowers(null);
-                  setSlotFollowing(null);
-                  setDmThreads([]);
-                  setLikedAccounts([]);
-                  setActiveTab('upload');
-                  showToast("Session reset.");
-                }
-              }}
+            <Button
+              variant="outline"
+              size="sm"
+              className="sidebar-session-btn"
+              onClick={() => setConfirmAction('reset')}
             >
-              <IconRefreshCw size={12} />
-              Reset Session
-            </button>
+              <IconRefreshCw size={13} />
+              <span>Reset Session</span>
+            </Button>
           ) : (
-            <button
-              className="bento-btn bento-btn-primary bento-btn-sm"
-              style={{ width: '100%', borderRadius: 'var(--bento-radius-md)' }}
+            <Button
+              variant="primary"
+              size="sm"
+              className="sidebar-session-btn"
               onClick={loadDemoData}
             >
-              <IconZap size={12} />
-              Load Demo Data
-            </button>
+              <IconPlay size={13} />
+              <span>Load Demo Data</span>
+            </Button>
           )}
-          <button
-            onClick={async () => {
-              if (!confirm("Delete ALL data Peeksta has stored in this browser?\n\nThis clears the loaded archive, saved Time-Machine snapshots and your VIP whitelist. This cannot be undone.")) return;
-              await clearAllStoredData();
-              setDataSets({});
-              setSlotFollowers(null);
-              setSlotFollowing(null);
-              setDmThreads([]);
-              setLikedAccounts([]);
-              setZipFileRef(null);
-              setWhitelist(new Set());
-              setActiveTab('upload');
-              showToast("All local data deleted.");
-            }}
-            style={{
-              width: '100%',
-              marginTop: '8px',
-              background: 'none',
-              border: 'none',
-              color: 'var(--sl-on-aubergine-mute)',
-              fontSize: '11px',
-              fontWeight: 600,
-              textDecoration: 'underline',
-              cursor: 'pointer',
-              fontFamily: 'inherit'
-            }}
-          >
-            Clear all my data
-          </button>
-          <button
-            type="button"
-            onClick={() => setPolicyTab('privacy')}
-            style={{
-              width: '100%',
-              marginTop: '6px',
-              background: 'none',
-              border: 'none',
-              color: 'var(--sl-on-aubergine-mute)',
-              fontSize: '11px',
-              fontWeight: 600,
-              textDecoration: 'underline',
-              cursor: 'pointer',
-              fontFamily: 'inherit'
-            }}
-          >
-            Privacy, Terms &amp; Security
-          </button>
+
+          <div className="sidebar-footer-links">
+            <button
+              type="button"
+              className="sidebar-footer-link"
+              onClick={() => setConfirmAction('clear')}
+            >
+              Clear all my data
+            </button>
+            <button
+              type="button"
+              className="sidebar-footer-link"
+              onClick={() => setPolicyTab('privacy')}
+            >
+              Privacy, Terms &amp; Security
+            </button>
+          </div>
         </div>
       </aside>
 
-      {/* --- Main Bento Canvas Area --- */}
+      {/* --- Main Workspace Canvas --- */}
       <main className="bento-canvas">
-        {/* Top App Bar */}
         <header className="bento-topbar">
           <div className="topbar-greeting-wrap">
-            <button className="mobile-menu-toggle" onClick={() => setSidebarOpen(true)} aria-label="Open sidebar">
-              <IconDashboard size={15} />
+            <button
+              type="button"
+              className="mobile-menu-toggle"
+              onClick={() => setSidebarOpen(true)}
+              aria-label="Open navigation sidebar"
+            >
+              <IconMenu size={17} />
             </button>
-            {onBackToLanding && (
+
+            {onBackToLanding ? (
               <button
+                type="button"
+                className="topbar-home-btn"
                 onClick={onBackToLanding}
                 title="Back to Home"
-                style={{
-                  display: 'flex', alignItems: 'center', gap: '5px',
-                  background: 'none', border: 'none',
-                  color: 'var(--bento-text-muted)', fontSize: '12px',
-                  fontWeight: 600, cursor: 'pointer', padding: '4px 8px',
-                  borderRadius: '8px', fontFamily: 'inherit',
-                  transition: 'color 0.15s, background 0.15s',
-                }}
-                onMouseEnter={e => { e.currentTarget.style.color='var(--bento-text-main)'; e.currentTarget.style.background='var(--bento-card-subtle)'; }}
-                onMouseLeave={e => { e.currentTarget.style.color='var(--bento-text-muted)'; e.currentTarget.style.background='none'; }}
               >
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-                Home
+                <IconArrowLeft size={14} />
+                <span>Home</span>
               </button>
-            )}
+            ) : null}
+
             <div className="greeting-text">
-              <h2>
-                {hasData
-                  ? "Workspace Overview"
-                  : "Peeksta Workspace"}
-              </h2>
+              <h2>{topbarTitle}</h2>
               <p>
                 {hasData
-                  ? `${insights.following.length} following • ${insights.followers.length} followers • ${insights.notFollowingMeBack.length} non-followers`
-                  : "Local-first Instagram audience & DM analytics"}
+                  ? `${insights.following.length.toLocaleString()} following • ${insights.followers.length.toLocaleString()} followers • ${insights.notFollowingMeBack.length.toLocaleString()} non-followers`
+                  : 'Local-first Instagram audience & DM analytics'}
               </p>
             </div>
           </div>
 
-          {/* Centered Search Capsule */}
           <div className="topbar-search-capsule">
-            <IconSearch size={13} className="topbar-search-icon" />
+            <IconSearch size={14} className="topbar-search-icon" />
             <input
               type="text"
+              aria-label="Search accounts by handle or name"
               placeholder="Search anything or @handle..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
           </div>
 
-          {/* Topbar Actions with Vector Icons */}
           <div className="topbar-actions-wrap">
-            {!hasData && (
-              <button className="bento-btn bento-btn-primary" onClick={loadDemoData}>
-                <IconZap size={13} />
-                Load Sample Demo
-              </button>
-            )}
-
-            {hasData && (
+            {hasData ? (
               <>
-                <button
-                  className="bento-btn bento-btn-primary"
+                <Button
+                  variant="primary"
+                  size="sm"
                   onClick={() => setShowReviewQueue(true)}
                   title="Fast Unfollow Queue"
                 >
-                  <IconZap size={13} />
-                  Fast Review
-                </button>
-                <button
-                  className="bento-btn bento-btn-secondary"
-                  onClick={handleSaveSnapshot}
+                  <IconListChecks size={13} />
+                  <span>Fast Review</span>
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={handleOpenSnapshotPrompt}
                   title="Save Snapshot to Time-Machine"
                 >
                   <IconClock size={13} />
-                  Snapshot
-                </button>
-                <button
-                  className="bento-btn bento-btn-secondary"
-                  onClick={exportCsv}
-                  title="Export to CSV"
+                  <span>Snapshot</span>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button variant="primary" size="sm" onClick={loadDemoData}>
+                  <IconPlay size={13} />
+                  <span>Load Sample Demo</span>
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setActiveTab('upload')}
                 >
-                  <IconDownload size={13} />
-                  CSV
-                </button>
+                  <IconUpload size={13} />
+                  <span>Upload</span>
+                </Button>
               </>
             )}
-
-            <button
-              className="bento-btn bento-btn-dark"
-              onClick={() => setActiveTab('upload')}
-            >
-              <IconUpload size={13} />
-              Upload
-            </button>
-
-            {/* Notification Bell with indicator */}
-            <button
-              type="button"
-              aria-label="Workspace status"
-              style={{
-                width: '32px',
-                height: '32px',
-                borderRadius: '50%',
-                background: 'var(--bento-card-subtle)',
-                border: '1px solid var(--bento-border)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: 'var(--bento-text-muted)',
-                position: 'relative',
-                cursor: 'pointer'
-              }}
-              onClick={() => showToast("Workspace: All local engines ready.")}
-            >
-              <IconBell size={15} />
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '6px',
-                  right: '6px',
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: 'var(--bento-accent)'
-                }}
-              />
-            </button>
           </div>
         </header>
 
-        {/* Dynamic Body Content */}
+        {/* Workspace View Switcher */}
         {activeTab === 'dms' ? (
           <InstagramChatModal
             isOpen={true}
@@ -1632,711 +1402,79 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             threads={dmThreads}
             initialThreadKey={selectedChatThreadKey}
             zipFileRef={zipFileRef}
-            onUploadDMs={(newDMs, newZipRef) => {
-              setDmThreads((prev) => mergeThreadsList([...prev, ...newDMs]));
+            handleOverrides={handleOverrides}
+            onSaveHandleOverride={saveHandleOverride}
+            userHandles={userHandles}
+            onSaveUserHandle={saveUserHandle}
+            followingList={insights.following}
+            followersList={insights.followers}
+            closeFriendsList={insights.extraFiles?.close_friends?.items || []}
+            blockedList={
+              insights.extraFiles?.blocked_profiles?.items ||
+              insights.extraFiles?.blocked_accounts?.items ||
+              []
+            }
+            onUploadDMs={(newDMs, newZipRef, partnerHandle) => {
+              const merged = mergeThreadsList([...newDMs]);
+              setDmThreads((prev) => mergeThreadsList([...prev, ...merged]));
+              if (partnerHandle) {
+                applyPartnerHandleToThreads(merged, partnerHandle);
+              }
               if (newZipRef) setZipFileRef(newZipRef);
-              showToast(`Loaded ${newDMs.length} DM conversations!`);
+              showToast(`Loaded ${merged.length} DM conversation${merged.length === 1 ? '' : 's'}.`);
             }}
           />
         ) : activeTab === 'upload' || (!hasData && dmThreads.length === 0) ? (
-          /* VIEW: UPLOAD & ONBOARDING */
-          <div className="bento-card onboarding-bento-card" style={{ maxWidth: '960px', margin: '0 auto' }}>
-            <div style={{ textAlign: 'center', marginBottom: '24px' }}>
-              <div style={{ width: '56px', height: '56px', borderRadius: '50%', background: 'var(--bento-accent-soft)', color: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 16px auto' }}>
-                <IconUpload size={28} />
-              </div>
-              <h2 style={{ fontSize: '22px', fontWeight: 800, color: 'var(--bento-text-main)' }}>
-                Import Instagram Archives
-              </h2>
-              <p style={{ fontSize: '13px', color: 'var(--bento-text-muted)', marginTop: '4px' }}>
-                Upload your Instagram ZIP packages separately or together. You can upload Followers data and DM Messages data independently!
-              </p>
-            </div>
-
-            {/* Dual Upload Cards Layout */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px', marginBottom: '24px' }}>
-              {/* Card 1: Followers & Connection Data */}
-              <div
-                style={{
-                  padding: '24px',
-                  borderRadius: 'var(--bento-radius-lg)',
-                  background: 'var(--bento-card-subtle)',
-                  border: '1px solid var(--bento-border)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center'
-                }}
-              >
-                <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'var(--bento-accent-soft)', color: 'var(--bento-accent)', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
-                  <IconUsers size={20} />
-                </div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--bento-text-main)', marginBottom: '4px' }}>
-                  1. Followers & Connection Export
-                </h3>
-                <p style={{ fontSize: '12px', color: 'var(--bento-text-muted)', marginBottom: '16px', minHeight: '36px' }}>
-                  Upload <code>followers_and_following.zip</code> or individual <code>followers_1.json</code> & <code>following.json</code> files.
-                </p>
-                <button
-                  className="bento-btn bento-btn-primary"
-                  style={{ width: '100%' }}
-                  onClick={() => document.getElementById('followers-upload-input')?.click()}
-                >
-                  <IconUpload size={14} />
-                  Select Followers Archive
-                </button>
-                <input
-                  id="followers-upload-input"
-                  type="file"
-                  accept=".zip,.json"
-                  multiple
-                  style={{ display: 'none' }}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file?.name.toLowerCase().endsWith('.zip')) {
-                      handleZipUpload(e);
-                    } else {
-                      handleMultiUpload(e);
-                    }
-                  }}
-                />
-              </div>
-
-              {/* Card 2: DM Direct Messages */}
-              <div
-                style={{
-                  padding: '24px',
-                  borderRadius: 'var(--bento-radius-lg)',
-                  background: 'var(--bento-purple-soft)',
-                  border: '1px solid var(--bento-purple-border)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  textAlign: 'center'
-                }}
-              >
-                <div style={{ width: '42px', height: '42px', borderRadius: '50%', background: 'var(--sl-primary)', color: '#FFF', display: 'flex', alignItems: 'center', justifyContent: 'center', marginBottom: '12px' }}>
-                  <IconMessage size={20} />
-                </div>
-                <h3 style={{ fontSize: '15px', fontWeight: 700, color: 'var(--bento-text-main)', marginBottom: '4px' }}>
-                  2. Messages & DM Archive
-                </h3>
-                <p style={{ fontSize: '12px', color: 'var(--bento-text-muted)', marginBottom: '16px', minHeight: '36px' }}>
-                  Upload Instagram <code>messages.zip</code> or DM JSON files to view full chat history, audio notes, and search.
-                </p>
-                <button
-                  className="bento-btn bento-btn-primary"
-                  style={{ width: '100%', background: 'var(--sl-primary)', marginBottom: '8px' }}
-                  onClick={() => document.getElementById('dm-upload-input-card')?.click()}
-                >
-                  <IconUpload size={14} />
-                  Select Messages / DM ZIP
-                </button>
-                <input
-                  id="dm-upload-input-card"
-                  type="file"
-                  accept=".zip,.json"
-                  multiple
-                  style={{ display: 'none' }}
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (file?.name.toLowerCase().endsWith('.zip')) {
-                      await handleZipUpload(e);
-                    } else {
-                      await handleMultiUpload(e);
-                    }
-                    setActiveTab('dms');
-                  }}
-                />
-                <button
-                  className="bento-btn bento-btn-secondary"
-                  style={{ width: '100%' }}
-                  onClick={() => {
-                    setActiveTab('dms');
-                  }}
-                >
-                  <IconMessage size={14} />
-                  Open DM Viewer
-                </button>
-              </div>
-            </div>
-
-            {/* Universal Dropzone */}
-            <div
-              className={`bento-dropzone ${isDragging ? 'dragging' : ''}`}
-              role="button"
-              tabIndex={0}
-              aria-label="Drop or select Instagram ZIP or JSON files"
-              onDragOver={(e) => { e.preventDefault(); setIsDragging(true); }}
-              onDragLeave={() => setIsDragging(false)}
-              onDrop={async (e) => {
-                e.preventDefault();
-                setIsDragging(false);
-                const files = e.dataTransfer?.files;
-                if (!files?.length) return;
-                const first = files[0];
-                if (first.name.toLowerCase().endsWith('.zip')) {
-                  handleZipUpload({ target: { files: [first] } });
-                } else {
-                  handleMultiUpload({ target: { files } });
-                }
-              }}
-              onClick={() => document.getElementById('bento-file-input')?.click()}
-              onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); document.getElementById('bento-file-input')?.click(); } }}
-            >
-              <div style={{ color: 'var(--bento-accent)', marginBottom: '8px' }}>
-                <IconUpload size={32} />
-              </div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--bento-text-main)' }}>
-                Universal Dropzone: Drag & Drop any ZIP or JSON file here
-              </div>
-              <div style={{ fontSize: '12px', color: 'var(--bento-text-muted)', marginTop: '3px' }}>
-                Supports combined or separate Followers & Messages archives
-              </div>
-              <input
-                id="bento-file-input"
-                type="file"
-                accept=".zip,.json"
-                multiple
-                style={{ display: 'none' }}
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file?.name.toLowerCase().endsWith('.zip')) {
-                    handleZipUpload(e);
-                  } else {
-                    handleMultiUpload(e);
-                  }
-                }}
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '10px', marginTop: '16px' }}>
-              <button className="bento-btn bento-btn-primary" onClick={loadDemoData}>
-                <IconZap size={14} />
-                Load Sample Demo Data Immediately
-              </button>
-            </div>
-          </div>
+          <ImportWorkspace
+            loading={loading}
+            dmThreadsCount={dmThreads.length}
+            importError={importError}
+            onDismissError={() => setImportError(null)}
+            onImportFiles={handleImportFiles}
+            onZipUpload={handleZipUpload}
+            onMultiUpload={handleMultiUpload}
+            onLoadDemo={loadDemoData}
+            onOpenDMs={() => setActiveTab('dms')}
+          />
         ) : activeTab === 'overview' ? (
-          /* VIEW: DASHBOARD */
-          <div className="bento-grid-dashboard">
-            {/* Row 1: Hero Intelligence Tile with Real SVG Donut + 3 KPI Tiles */}
-            <div className="bento-metrics-row">
-              {/* Tile 1: Hero Intelligence Bento with SVG Donut Allocation Chart */}
-              <div className="bento-card bento-hero-card" style={{ padding: '16px 20px' }}>
-                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '16px', flexWrap: 'wrap' }}>
-                  <div style={{ flex: 1, minWidth: '220px' }}>
-                    <div className="hero-pill-badge">
-                      <span className="hero-pill-dot"></span>
-                      <span>AI Network Intelligence</span>
-                    </div>
-                    <h3 className="hero-headline" style={{ fontSize: '16px' }}>
-                      Audience Reciprocity & Allocation
-                    </h3>
-                    <p className="hero-subheadline" style={{ fontSize: '11.5px', marginBottom: '14px' }}>
-                      {hasData
-                        ? `${insights.notFollowingMeBack.length} of your ${insights.following.length} following do not follow back. Review below.`
-                        : "Welcome to Peeksta! Load your archive or test with demo data."}
-                    </p>
-                    <div className="hero-actions-group">
-                      {hasData ? (
-                        <>
-                          <button className="bento-btn bento-btn-primary bento-btn-sm" onClick={() => setShowReviewQueue(true)}>
-                            <IconZap size={12} />
-                            Start Fast Review ({insights.notFollowingMeBack.length})
-                          </button>
-                          <button className="bento-btn bento-btn-secondary bento-btn-sm" style={{ background: 'rgba(255,255,255,0.1)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.15)' }} onClick={() => setShowTimeMachine(true)}>
-                            <IconClock size={12} />
-                            Time-Machine
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <button className="bento-btn bento-btn-primary bento-btn-sm" onClick={loadDemoData}>
-                            <IconZap size={12} />
-                            Load Sample Demo Data
-                          </button>
-                          <button className="bento-btn bento-btn-secondary bento-btn-sm" style={{ background: 'rgba(255,255,255,0.1)', color: '#FFFFFF', border: '1px solid rgba(255,255,255,0.15)' }} onClick={() => setActiveTab('upload')}>
-                            <IconUpload size={12} />
-                            Upload Archive
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Donut Allocation Chart */}
-                  <div style={{ flexShrink: 0 }}>
-                    <DonutAllocationChart
-                      mutuals={insights.mutuals.length}
-                      nonFollowers={insights.notFollowingMeBack.length}
-                      fans={insights.imNotFollowingBack.length}
-                      size={96}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Tile 2: Non-Followers */}
-              <div
-                className="bento-card metric-bento-card"
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveTab('not_following_back')}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('not_following_back'); } }}
-              >
-                <div className="metric-bento-header">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div className="metric-bento-icon" style={{ background: 'var(--bento-rose-soft)', color: 'var(--bento-rose)' }}>
-                      <IconUserMinus size={14} />
-                    </div>
-                    <span className="metric-bento-title">Non-Followers</span>
-                  </div>
-                  <span style={{ color: 'var(--bento-text-light)', display: 'flex' }}>
-                    <IconArrowUpRight size={12} />
-                  </span>
-                </div>
-
-                <div className="metric-bento-value" style={{ color: 'var(--bento-rose)' }}>
-                  {insights.notFollowingMeBack.length}
-                </div>
-
-                {/* 100% Full-Width Smooth Wave Sparkline */}
-                <div className="metric-chart-wrap">
-                  <SmoothWaveSparkline color="red" height={36} />
-                </div>
-
-                {/* Trend Capsule Pill */}
-                <div className="metric-trend-pill pill-rose">
-                  <IconTrendingDown size={11} />
-                  <span>
-                    {insights.following.length > 0
-                      ? `${Math.round((insights.notFollowingMeBack.length / insights.following.length) * 100)}% non-reciprocal`
-                      : '0% non-reciprocal'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Tile 3: Mutual Connections Bento */}
-              <div
-                className="bento-card metric-bento-card"
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveTab('mutuals')}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('mutuals'); } }}
-              >
-                <div className="metric-bento-header">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div className="metric-bento-icon" style={{ background: 'var(--bento-accent-soft)', color: 'var(--bento-accent)' }}>
-                      <IconUsers size={14} />
-                    </div>
-                    <span className="metric-bento-title">Mutual Friends</span>
-                  </div>
-                  <span style={{ color: 'var(--bento-text-light)', display: 'flex' }}>
-                    <IconArrowUpRight size={12} />
-                  </span>
-                </div>
-
-                <div className="metric-bento-value" style={{ color: 'var(--bento-accent)' }}>
-                  {insights.mutuals.length}
-                </div>
-
-                {/* 100% Full-Width Smooth Wave Sparkline */}
-                <div className="metric-chart-wrap">
-                  <SmoothWaveSparkline color="green" height={36} />
-                </div>
-
-                {/* Trend Capsule Pill */}
-                <div className="metric-trend-pill pill-green">
-                  <IconTrendingUp size={11} />
-                  <span>
-                    {insights.following.length > 0
-                      ? `${Math.round((insights.mutuals.length / insights.following.length) * 100)}% mutual reciprocity`
-                      : '0% mutual'}
-                  </span>
-                </div>
-              </div>
-
-              {/* Tile 4: VIP Whitelist Bento */}
-              <div
-                className="bento-card metric-bento-card"
-                role="button"
-                tabIndex={0}
-                onClick={() => setActiveTab('whitelist')}
-                onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActiveTab('whitelist'); } }}
-              >
-                <div className="metric-bento-header">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <div className="metric-bento-icon" style={{ background: 'var(--bento-amber-soft)', color: 'var(--bento-amber)' }}>
-                      <IconStar size={14} filled={true} />
-                    </div>
-                    <span className="metric-bento-title">Protected VIPs</span>
-                  </div>
-                  <span style={{ color: 'var(--bento-text-light)', display: 'flex' }}>
-                    <IconArrowUpRight size={12} />
-                  </span>
-                </div>
-
-                <div className="metric-bento-value" style={{ color: 'var(--bento-amber)' }}>
-                  {whitelist.size}
-                </div>
-
-                {/* 100% Full-Width Smooth Wave Sparkline */}
-                <div className="metric-chart-wrap">
-                  <SmoothWaveSparkline color="amber" height={36} />
-                </div>
-
-                {/* Trend Capsule Pill */}
-                <div className="metric-trend-pill pill-amber">
-                  <IconStar size={11} filled={true} />
-                  <span>{whitelist.size} Protected</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Row 2: Main Two-Column Bento Layout */}
-            <div className="bento-two-columns">
-              {/* Left Column: Audience Explorer Bento Table */}
-              <div className="bento-card bento-explorer-card">
-                {/* Segmented Pill Tabs */}
-                <div className="explorer-top-tabs">
-                  <button
-                    className={`bento-tab-pill ${activeTab === 'not_following_back' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('not_following_back')}
-                  >
-                    Non-Followers ({insights.notFollowingMeBack.length})
-                  </button>
-                  <button
-                    className={`bento-tab-pill ${activeTab === 'mutuals' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('mutuals')}
-                  >
-                    Mutuals ({insights.mutuals.length})
-                  </button>
-                  <button
-                    className={`bento-tab-pill ${activeTab === 'fans' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('fans')}
-                  >
-                    Fans ({insights.imNotFollowingBack.length})
-                  </button>
-                  <button
-                    className={`bento-tab-pill ${activeTab === 'whitelist' ? 'active' : ''}`}
-                    onClick={() => setActiveTab('whitelist')}
-                  >
-                    VIPs ({whitelist.size})
-                  </button>
-                </div>
-
-                {/* Subheader Quick Review List */}
-                <div style={{ padding: '12px 16px 6px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: '13px', fontWeight: 700, color: 'var(--bento-text-main)' }}>
-                    Top Non-Followers Quick Review
-                  </span>
-                  <button
-                    className="bento-btn bento-btn-secondary bento-btn-sm"
-                    onClick={() => setActiveTab('not_following_back')}
-                  >
-                    Explore Full List
-                    <IconArrowUpRight size={11} />
-                  </button>
-                </div>
-
-                {/* User Row Items */}
-                <div className="bento-user-list">
-                  {insights.notFollowingMeBack.slice(0, 6).map((user, idx) => {
-                    const username = typeof user === 'string' ? user : user.username;
-                    const name = typeof user === 'string' ? '' : user.name;
-                    const isVip = whitelist.has(username.toLowerCase());
-                    return (
-                      <div key={`${username}-${idx}`} className="bento-user-row">
-                        <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-                          <UserAvatar username={username} name={name} />
-                          <div className="bento-user-meta">
-                            <span className="bento-user-name">{name || username}</span>
-                            <a
-                              href={`https://www.instagram.com/${username}/`}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="bento-user-handle"
-                            >
-                              @{username}
-                            </a>
-                          </div>
-                        </div>
-
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <button
-                            type="button"
-                            className={`bento-star-btn ${isVip ? 'active' : ''}`}
-                            onClick={() => toggleWhitelist(username)}
-                            title={isVip ? 'Remove VIP' : 'Star as VIP'}
-                          >
-                            <IconStar size={13} filled={isVip} />
-                          </button>
-                          <a
-                            href={`https://www.instagram.com/${username}/`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="bento-btn bento-btn-secondary bento-btn-sm"
-                          >
-                            Profile
-                            <IconArrowUpRight size={10} />
-                          </a>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Right Column: AI Scorecard & Direct Messages Bento */}
-              <div className="right-bento-column">
-                {/* Bento Card: AI Security Scorecard */}
-                <div className="bento-card scorecard-bento-card">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                    <div style={{ fontSize: '13.5px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
-                      <IconShield size={16} />
-                      <span>Security & Privacy Scorecard</span>
-                    </div>
-                    <button
-                      className="bento-btn bento-btn-secondary bento-btn-sm"
-                      onClick={() => setShowSecurityScorecard(true)}
-                    >
-                      Audit
-                      <IconArrowUpRight size={10} />
-                    </button>
-                  </div>
-
-                  <div className="scorecard-hero-row">
-                    <div>
-                      <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em', color: 'var(--bento-text-muted)' }}>
-                        Account Rating
-                      </div>
-                      <div style={{ fontSize: '18px', fontWeight: 800, color: 'var(--bento-text-main)', marginTop: '2px' }}>
-                        {securityData.score >= 80 ? 'Strong Protection' : 'Risks Detected'}
-                      </div>
-                      <div style={{ fontSize: '11px', color: 'var(--bento-text-muted)', marginTop: '2px' }}>
-                        Evaluated against 2FA & data sync exposure.
-                      </div>
-                    </div>
-
-                    <div className="score-circular-badge">
-                      <span className="score-grade-text">{securityData.grade}</span>
-                      <span className="score-num-text">{securityData.score}/100</span>
-                    </div>
-                  </div>
-
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                    {securityData.findings.slice(0, 2).map((f, i) => (
-                      <div key={i} style={{ padding: '6px 10px', background: 'var(--bento-card-subtle)', borderRadius: 'var(--bento-radius-sm)', fontSize: '11.5px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        {f.type === 'good' ? <IconCheckCircle size={14} /> : <IconAlertTriangle size={14} />}
-                        <span style={{ fontWeight: 600, color: 'var(--bento-text-main)' }}>{f.title}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Bento Card: Direct Messages & Engagement */}
-                <div className="bento-card dms-bento-card">
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '12px' }}>
-                    <div style={{ fontSize: '13.5px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '7px' }}>
-                      <IconMessage size={16} />
-                      <span>Top Direct Conversations</span>
-                    </div>
-                    <div style={{ display: 'flex', gap: '6px' }}>
-                      {dmThreads.length > 0 && (
-                        <button
-                          className="bento-btn bento-btn-primary bento-btn-sm"
-                          onClick={() => {
-                            setSelectedChatThreadKey(dmThreads[0]?.threadKey);
-                            setActiveTab('dms');
-                          }}
-                        >
-                          View Chats
-                        </button>
-                      )}
-                      <button
-                        className="bento-btn bento-btn-secondary bento-btn-sm"
-                        onClick={() => setShowEngagementHub(true)}
-                      >
-                        Studio
-                        <IconArrowUpRight size={10} />
-                      </button>
-                    </div>
-                  </div>
-
-                  {dmThreads.length > 0 ? (
-                    <div>
-                      {dmThreads.slice(0, 3).map((t, idx) => (
-                        <div
-                          key={idx}
-                          className="dm-thread-item"
-                          role="button"
-                          tabIndex={0}
-                          style={{ cursor: 'pointer' }}
-                          onClick={() => {
-                            setSelectedChatThreadKey(t.threadKey);
-                            setActiveTab('dms');
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' || e.key === ' ') {
-                              e.preventDefault();
-                              setSelectedChatThreadKey(t.threadKey);
-                              setActiveTab('dms');
-                            }
-                          }}
-                        >
-                          <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--bento-text-main)' }}>
-                            {t.title}
-                          </span>
-                          <span className="nav-counter-pill alert-green">
-                            {t.messageCount.toLocaleString()} msgs
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div style={{ fontSize: '11.5px', color: 'var(--bento-text-muted)', padding: '6px 0' }}>
-                      Include your Messages inbox export to rank top chat conversations.
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
+          <AudienceOverview
+            hasData={hasData}
+            insights={insights}
+            whitelist={whitelist}
+            whitelistedAccounts={whitelistedAccounts}
+            securityData={securityData}
+            dmThreads={dmThreads}
+            toggleWhitelist={toggleWhitelist}
+            onSelectTab={setActiveTab}
+            onOpenReviewQueue={() => setShowReviewQueue(true)}
+            onOpenTimeMachine={() => setShowTimeMachine(true)}
+            onOpenSecurityScorecard={() => setShowSecurityScorecard(true)}
+            onOpenEngagementHub={() => setShowEngagementHub(true)}
+            onOpenChatThread={(threadKey) => {
+              setSelectedChatThreadKey(threadKey);
+              setActiveTab('dms');
+            }}
+            onLoadDemo={loadDemoData}
+          />
         ) : (
-          /* VIEW: FULL AUDIENCE EXPLORER TABLE */
-          <div className="bento-card bento-explorer-card">
-            {/* Header */}
-            <div className="explorer-card-header">
-              <div className="explorer-header-left">
-                <h2>
-                  {activeTab === 'not_following_back' && 'Non-Followers'}
-                  {activeTab === 'mutuals' && 'Mutual Friends'}
-                  {activeTab === 'fans' && 'Fans & Admirers'}
-                  {activeTab === 'whitelist' && 'VIP Whitelist'}
-                  {activeTab === 'following_all' && 'All Following'}
-                  {activeTab === 'followers_all' && 'All Followers'}
-                  <span className="nav-counter-pill" style={{ fontSize: '11px' }}>
-                    {activeItems.length} records
-                  </span>
-                </h2>
-                <p>
-                  {activeTab === 'not_following_back' && 'Accounts you follow who do not follow your profile back.'}
-                  {activeTab === 'mutuals' && 'Reciprocal friends where both profiles follow each other.'}
-                  {activeTab === 'fans' && 'Accounts following you whom you do not follow back.'}
-                  {activeTab === 'whitelist' && 'Starred accounts protected from bulk actions.'}
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', gap: '6px' }}>
-                <button className="bento-btn bento-btn-secondary bento-btn-sm" onClick={copyAllItems}>
-                  <IconCopy size={12} />
-                  Copy Handles
-                </button>
-                <button className="bento-btn bento-btn-secondary bento-btn-sm" onClick={exportCsv}>
-                  <IconDownload size={12} />
-                  Export CSV
-                </button>
-              </div>
-            </div>
-
-            {/* Filter Toolbar */}
-            <div className="explorer-search-toolbar">
-              <div className="explorer-filter-group">
-                {activeTab === 'not_following_back' && (
-                  <button
-                    className={`bento-filter-chip ${filterOutWhitelisted ? 'active' : ''}`}
-                    onClick={() => setFilterOutWhitelisted(!filterOutWhitelisted)}
-                  >
-                    <IconStar size={12} filled={filterOutWhitelisted} />
-                    <span>{filterOutWhitelisted ? 'Hiding VIPs' : 'Hide VIPs'}</span>
-                  </button>
-                )}
-
-                <select
-                  className="bento-select-pill"
-                  value={sortOrder}
-                  onChange={(e) => setSortOrder(e.target.value)}
-                >
-                  <option value="az">Sort: Name (A-Z)</option>
-                  <option value="za">Sort: Name (Z-A)</option>
-                </select>
-              </div>
-
-              {/* In-table Search Capsule */}
-              <div className="table-search-pill">
-                <IconSearch size={12} />
-                <input
-                  type="text"
-                  placeholder="Filter list..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* User List */}
-            <div className="bento-user-list">
-              {activeItems.length > 0 ? (
-                activeItems.map((item, idx) => {
-                  const username = typeof item === 'string' ? item : item.username;
-                  const name = typeof item === 'string' ? '' : item.name;
-                  const isVip = whitelist.has(username.toLowerCase());
-
-                  return (
-                    <div key={`${username}-${idx}`} className="bento-user-row">
-                      <div style={{ display: 'flex', alignItems: 'center', minWidth: 0 }}>
-                        <UserAvatar username={username} name={name} />
-                        <div className="bento-user-meta">
-                          <span className="bento-user-name">{name || username}</span>
-                          <a
-                            href={`https://www.instagram.com/${username}/`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="bento-user-handle"
-                          >
-                            @{username}
-                          </a>
-                        </div>
-                      </div>
-
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                        <button
-                          type="button"
-                          className={`bento-star-btn ${isVip ? 'active' : ''}`}
-                          onClick={() => toggleWhitelist(username)}
-                          title={isVip ? 'Remove VIP' : 'Star as VIP'}
-                        >
-                          <IconStar size={13} filled={isVip} />
-                        </button>
-                        <a
-                          href={`https://www.instagram.com/${username}/`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="bento-btn bento-btn-secondary bento-btn-sm"
-                        >
-                          Profile
-                          <IconArrowUpRight size={10} />
-                        </a>
-                      </div>
-                    </div>
-                  );
-                })
-              ) : (
-                <div className="empty-data-state">
-                  <div style={{ color: 'var(--bento-text-light)', marginBottom: '8px' }}>
-                    <IconSearch size={24} />
-                  </div>
-                  <h3>No accounts found</h3>
-                  <p>Try modifying your search or clearing active filters.</p>
-                </div>
-              )}
-            </div>
-          </div>
+          <AudienceExplorer
+            activeTab={activeTab}
+            activeItems={activeItems}
+            whitelist={whitelist}
+            filterOutWhitelisted={filterOutWhitelisted}
+            setFilterOutWhitelisted={setFilterOutWhitelisted}
+            sortOrder={sortOrder}
+            setSortOrder={setSortOrder}
+            searchQuery={searchQuery}
+            setSearchQuery={setSearchQuery}
+            toggleWhitelist={toggleWhitelist}
+            onCopyAll={copyAllItems}
+            onExportCsv={exportCsv}
+          />
         )}
       </main>
 
-      {/* --- Modals --- */}
+      {/* --- Modals (Unified DM navigation routes into inline activeTab='dms') --- */}
       <TimeMachineModal
         isOpen={showTimeMachine}
         onClose={() => setShowTimeMachine(false)}
@@ -2357,20 +1495,8 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
         toggleWhitelist={toggleWhitelist}
         onOpenChat={(threadKey) => {
           setSelectedChatThreadKey(threadKey);
-          setShowChatModal(true);
-        }}
-      />
-
-      <InstagramChatModal
-        isOpen={showChatModal}
-        onClose={() => setShowChatModal(false)}
-        threads={dmThreads}
-        initialThreadKey={selectedChatThreadKey}
-        zipFileRef={zipFileRef}
-        onUploadDMs={(newDMs, newZipRef) => {
-          setDmThreads((prev) => mergeThreadsList([...prev, ...newDMs]));
-          if (newZipRef) setZipFileRef(newZipRef);
-          showToast(`Loaded ${newDMs.length} DM conversations!`);
+          setShowEngagementHub(false);
+          setActiveTab('dms');
         }}
       />
 
@@ -2397,20 +1523,56 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
         followingList={insights.following}
         followersList={insights.followers}
         closeFriendsList={insights.extraFiles?.close_friends?.items || []}
-        blockedList={insights.extraFiles?.blocked_profiles?.items || insights.extraFiles?.blocked_accounts?.items || []}
+        blockedList={
+          insights.extraFiles?.blocked_profiles?.items ||
+          insights.extraFiles?.blocked_accounts?.items ||
+          []
+        }
         onSelectThread={(threadKey) => {
           setSelectedChatThreadKey(threadKey);
-          setShowChatModal(true);
+          setShowInspectorModal(false);
+          setActiveTab('dms');
         }}
       />
 
-      {/* Toast Notification */}
-      {toastMessage && (
+      <PromptDialog
+        isOpen={showSnapshotPrompt}
+        onClose={() => setShowSnapshotPrompt(false)}
+        onSubmit={handleConfirmSnapshotSave}
+        title="Save Time-Machine Snapshot"
+        description="Store your current followers and following lists locally in IndexedDB to compare future exports."
+        label="Snapshot label"
+        defaultValue={snapshotDefaultLabel}
+        placeholder="e.g., October 2026 Export"
+        confirmLabel="Save Snapshot"
+      />
+
+      <ConfirmDialog
+        isOpen={confirmAction === 'reset'}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={handleConfirmAction}
+        title="Reset Current Session?"
+        description="This clears the currently loaded Instagram archive from memory so you can import a different export. Your saved Time-Machine snapshots and VIP whitelist will be kept."
+        confirmLabel="Reset Session"
+        variant="danger"
+      />
+
+      <ConfirmDialog
+        isOpen={confirmAction === 'clear'}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={handleConfirmAction}
+        title="Clear All Local Data?"
+        description="Delete all data Peeksta has stored in this browser? This clears the loaded archive, saved Time-Machine snapshots, and your VIP whitelist. This action cannot be undone."
+        confirmLabel="Delete Everything"
+        variant="danger"
+      />
+
+      {toastMessage ? (
         <div className="floating-toast" role="status" aria-live="polite">
-          <IconZap size={14} />
+          <IconCheckCircle size={15} />
           <span>{toastMessage}</span>
         </div>
-      )}
+      ) : null}
 
       <LegalPolicyModal
         activeTab={policyTab}
@@ -2421,9 +1583,4 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
   );
 }
 
-
-
-
 export default App;
-
-

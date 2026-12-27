@@ -72,7 +72,7 @@ const instagramAvatarPlugin = () => ({
                     }
                   }
                 }
-              } catch (err) {
+              } catch {
                 // Ignore network error
               }
               avatarCache.set(handle, null);
@@ -94,7 +94,7 @@ const instagramAvatarPlugin = () => ({
             res.end('Avatar not found');
             return;
           }
-        } catch (err) {
+        } catch {
           res.statusCode = 500;
           res.end('Internal error');
           return;
@@ -107,18 +107,32 @@ const instagramAvatarPlugin = () => ({
 
 // https://vite.dev/config/
 export default defineConfig({
+  server: {
+    port: 9001
+  },
+  preview: {
+    port: 9001
+  },
   plugins: [
     react(),
     instagramAvatarPlugin(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.ico', 'favicon.svg', 'apple-touch-icon-180x180.png', 'pwa-192x192.png', 'pwa-512x512.png'],
+      includeAssets: [
+        'favicon.ico',
+        'favicon.svg',
+        'apple-touch-icon-180x180.png',
+        'pwa-64x64.png',
+        'pwa-192x192.png',
+        'pwa-512x512.png',
+        'maskable-icon-512x512.png'
+      ],
       manifest: {
         name: 'Peeksta - Instagram Audience & Chat Intelligence',
         short_name: 'Peeksta',
         description: 'Client-side private Instagram DM & relationship analytics, story recaps and audience insights',
-        theme_color: '#0B0B0E',
-        background_color: '#0B0B0E',
+        theme_color: '#4A154B',
+        background_color: '#F7F5F2',
         display: 'standalone',
         orientation: 'portrait',
         icons: [

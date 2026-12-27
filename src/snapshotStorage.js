@@ -186,7 +186,7 @@ export function getWhitelist() {
     if (!raw) return new Set();
     const parsed = JSON.parse(raw);
     return new Set(Array.isArray(parsed) ? parsed.map(s => s.toLowerCase()) : []);
-  } catch (e) {
+  } catch {
     return new Set();
   }
 }

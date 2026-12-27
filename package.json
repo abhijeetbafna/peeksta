@@ -1,6 +1,6 @@
 {
   "name": "insta-app",
-  "description": "Peeksta — Next-generation client-side Instagram audience analytics, reciprocity tracking, DM insights, and network intelligence.",
+  "description": "Peeksta — Client-side Instagram audience analytics, follower reciprocity tracking, and DM archive insights.",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -13,8 +13,15 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@fontsource-variable/plus-jakarta-sans": "^6.0.0",
+    "@radix-ui/react-dialog": "^1.3.7",
+    "@radix-ui/react-tabs": "^1.2.7",
+    "@radix-ui/react-tooltip": "^1.5.2",
     "html-to-image": "^1.11.13",
     "jszip": "^3.10.2",
+    "lucide-react": "^1.96.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8"
   },

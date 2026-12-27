@@ -1,57 +1,48 @@
 import { useState, useRef } from 'react';
-import { UserAvatar } from './InstagramChatModal';
-import { IconClose, IconDownload, IconCopy, IconZap, IconStar, IconCheckCircle } from './icons';
+import {
+  Modal,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  Button
+} from './components/ui';
+import { UserAvatar } from './components/UserAvatar';
+import { CHAT_RECAP_THEMES } from './theme/theme';
+import { IconDownload, IconCopy, IconCheckCircle, IconMessage } from './icons';
 
-export default function ChatRecapModal({ isOpen = false, onClose, activeThread, analytics }) {
-  const [selectedTheme, setSelectedTheme] = useState('instagram');
-  const [copied, setCopied] = useState(false);
+function drawRoundedRect(ctx, x, y, w, h, r) {
+  if (typeof ctx.roundRect === 'function') {
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, r);
+    return;
+  }
+  ctx.beginPath();
+  ctx.rect(x, y, w, h);
+}
+
+export default function ChatRecapModal({
+  isOpen = false,
+  onClose,
+  activeThread,
+  analytics,
+  isDark,
+  chatTheme
+}) {
+  const [selectedTheme, setSelectedTheme] = useState('aubergine');
+  const [copyStatus, setCopyStatus] = useState('idle'); // 'idle' | 'copied' | 'failed'
   const cardRef = useRef(null);
 
-  if (!isOpen || !activeThread || !analytics) return null;
+  if (!activeThread || !analytics) return null;
 
-  const themes = {
-    instagram: {
-      name: 'Aubergine Classic',
-      bg: '#4a154b',
-      cardBg: 'rgba(0, 0, 0, 0.35)',
-      accent: '#FFF',
-      text: '#FFF',
-      subText: 'rgba(255, 255, 255, 0.85)'
-    },
-    midnight: {
-      name: 'Midnight Cyber',
-      bg: 'linear-gradient(135deg, #09090B 0%, #18181B 50%, #27272A 100%)',
-      cardBg: 'rgba(255, 255, 255, 0.05)',
-      accent: '#E1306C',
-      text: '#FFF',
-      subText: '#A1A1AA'
-    },
-    sunset: {
-      name: 'Sunset Glow',
-      bg: 'linear-gradient(135deg, #FF512F 0%, #DD2476 100%)',
-      cardBg: 'rgba(0, 0, 0, 0.3)',
-      accent: '#FFD700',
-      text: '#FFF',
-      subText: 'rgba(255, 255, 255, 0.85)'
-    },
-    emerald: {
-      name: 'Emerald Luxe',
-      bg: 'linear-gradient(135deg, #064E3B 0%, #047857 50%, #10B981 100%)',
-      cardBg: 'rgba(0, 0, 0, 0.35)',
-      accent: '#6EE7B7',
-      text: '#FFF',
-      subText: 'rgba(255, 255, 255, 0.85)'
-    }
-  };
+  const resolvedChatTheme =
+    chatTheme ?? (isDark === true ? 'dark' : isDark === false ? 'light' : undefined);
 
-  const theme = themes[selectedTheme] || themes.instagram;
+  const theme = CHAT_RECAP_THEMES[selectedTheme] || CHAT_RECAP_THEMES.aubergine;
 
   const {
     totalMsgs,
     meName,
     partnerName,
-    meCount,
-    partnerCount,
     mePct,
     partnerPct,
     avgResponseTimeMe,
@@ -67,9 +58,9 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
   const topEmoji = topEmojisCombined && topEmojisCombined[0] ? topEmojisCombined[0][0] : '-';
   const topWord = topKeywords && topKeywords[0] ? topKeywords[0][0] : 'Chat';
 
-  // Copy text summary to clipboard
-  const handleCopySummary = () => {
-    const text = `Peeksta Chat Recap for ${activeThread.title}\n\n` +
+  const handleCopySummary = async () => {
+    const text =
+      `Peeksta Chat Recap for ${activeThread.title}\n\n` +
       `Total Messages: ${totalMsgs.toLocaleString()}\n` +
       `Day Streak: ${maxStreakDays} Days\n` +
       `Active Days: ${uniqueActiveDays}\n` +
@@ -81,175 +72,170 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
       `Favorite Word: "${topWord}"\n\n` +
       `Generated with Peeksta Instagram Analyzer`;
 
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2500);
+    try {
+      if (navigator?.clipboard && typeof navigator.clipboard.writeText === 'function') {
+        await navigator.clipboard.writeText(text);
+        setCopyStatus('copied');
+      } else {
+        setCopyStatus('failed');
+      }
+    } catch {
+      setCopyStatus('failed');
+    }
+    setTimeout(() => setCopyStatus('idle'), 2500);
   };
 
-  // Download high-resolution PNG using HTML5 Canvas drawing
+  // Download high-resolution 1080x1920 PNG using HTML5 Canvas matching CHAT_RECAP_THEMES
   const handleDownloadPNG = () => {
     const canvas = document.createElement('canvas');
     canvas.width = 1080;
-    canvas.height = 1920; // 9:16 Instagram Story Aspect Ratio
+    canvas.height = 1920;
     const ctx = canvas.getContext('2d');
+    if (!ctx) return;
 
-    // Draw Background Gradient
-    let grad;
-    if (selectedTheme === 'instagram') {
-      grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, '#833AB4');
-      grad.addColorStop(0.45, '#FD1D1D');
-      grad.addColorStop(0.8, '#F77737');
-      grad.addColorStop(1, '#E1306C');
-    } else if (selectedTheme === 'midnight') {
-      grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, '#09090B');
-      grad.addColorStop(0.5, '#18181B');
-      grad.addColorStop(1, '#27272A');
-    } else if (selectedTheme === 'sunset') {
-      grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, '#FF512F');
-      grad.addColorStop(1, '#DD2476');
-    } else {
-      grad = ctx.createLinearGradient(0, 0, 1080, 1920);
-      grad.addColorStop(0, '#064E3B');
-      grad.addColorStop(0.5, '#047857');
-      grad.addColorStop(1, '#10B981');
-    }
+    const [stopStart, stopMid, stopEnd] = theme.gradientStops;
+    const grad = ctx.createLinearGradient(0, 0, 1080, 1920);
+    grad.addColorStop(0, stopStart);
+    grad.addColorStop(0.5, stopMid);
+    grad.addColorStop(1, stopEnd);
 
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 1080, 1920);
 
-    // Decorative Orbs / Circles
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    // Subtle geometric accents
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
     ctx.beginPath();
-    ctx.arc(900, 200, 350, 0, Math.PI * 2);
+    ctx.arc(900, 200, 340, 0, Math.PI * 2);
     ctx.fill();
 
     ctx.beginPath();
-    ctx.arc(150, 1700, 400, 0, Math.PI * 2);
+    ctx.arc(160, 1700, 380, 0, Math.PI * 2);
     ctx.fill();
 
     // Main Card Container Box
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.35)';
-    ctx.roundRect(80, 140, 920, 1640, 48);
+    ctx.fillStyle = theme.cardBg;
+    drawRoundedRect(ctx, 80, 140, 920, 1640, 48);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
     ctx.lineWidth = 4;
     ctx.stroke();
 
     // Watermark Header
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = theme.text;
     ctx.font = 'bold 36px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillText('PEEKSTA CHAT RECAP', 540, 240);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+    ctx.fillStyle = theme.subText;
     ctx.font = '500 28px sans-serif';
     ctx.fillText(`Conversation with ${activeThread.title}`, 540, 290);
 
     // Big Hero Stat
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = theme.text;
     ctx.font = 'bold 96px sans-serif';
     ctx.fillText(totalMsgs.toLocaleString(), 540, 440);
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.fillStyle = theme.accent;
     ctx.font = 'bold 32px sans-serif';
     ctx.fillText('TOTAL MESSAGES EXCHANGED', 540, 500);
 
     // Divider Line
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(160, 550);
     ctx.lineTo(920, 550);
     ctx.stroke();
 
-    // Key Stat Cards Grid (4 boxes)
-    const drawStatBox = (x, y, w, h, icon, val, label) => {
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-      ctx.roundRect(x, y, w, h, 24);
+    const drawStatBox = (x, y, w, h, val, label) => {
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+      drawRoundedRect(ctx, x, y, w, h, 24);
       ctx.fill();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+      ctx.lineWidth = 2;
       ctx.stroke();
 
-      ctx.fillStyle = '#FFFFFF';
-      ctx.font = 'bold 44px sans-serif';
+      ctx.fillStyle = theme.text;
+      ctx.font = 'bold 42px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(`${icon} ${val}`, x + w / 2, y + 70);
+      ctx.fillText(val, x + w / 2, y + 72);
 
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
+      ctx.fillStyle = theme.subText;
       ctx.font = '600 24px sans-serif';
-      ctx.fillText(label, x + w / 2, y + 115);
+      ctx.fillText(label, x + w / 2, y + 116);
     };
 
-    drawStatBox(140, 600, 380, 150, '', `${maxStreakDays} Days`, 'Longest Streak');
-    drawStatBox(560, 600, 380, 150, '', `${uniqueActiveDays}`, 'Active Days');
-    drawStatBox(140, 780, 380, 150, '', peakHourStr, 'Peak Hour');
-    drawStatBox(560, 780, 380, 150, '', peakDayStr, 'Peak Day');
+    drawStatBox(140, 600, 380, 150, `${maxStreakDays} Days`, 'Longest Streak');
+    drawStatBox(560, 600, 380, 150, `${uniqueActiveDays}`, 'Active Days');
+    drawStatBox(140, 780, 380, 150, peakHourStr, 'Peak Hour');
+    drawStatBox(560, 780, 380, 150, peakDayStr, 'Peak Day');
 
     // Message Share Ratio Box
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-    ctx.roundRect(140, 970, 800, 220, 28);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    drawRoundedRect(ctx, 140, 970, 800, 220, 28);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.stroke();
 
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = theme.text;
     ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('Message Volume Split', 180, 1025);
 
-    // Names & Percentages
     ctx.font = 'bold 28px sans-serif';
-    ctx.fillStyle = '#E1306C';
-    ctx.fillText(`${meName}: ${mePct}%`, 180, 1070);
+    ctx.fillStyle = theme.accent;
+    ctx.fillText(`${meName}: ${mePct}%`, 180, 1072);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#833AB4';
-    ctx.fillText(`${partnerName}: ${partnerPct}%`, 900, 1070);
+    ctx.fillStyle = theme.subText;
+    ctx.fillText(`${partnerName}: ${partnerPct}%`, 900, 1072);
 
     // Progress Bar
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.15)';
-    ctx.roundRect(180, 1090, 720, 24, 12);
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.18)';
+    drawRoundedRect(ctx, 180, 1094, 720, 24, 12);
     ctx.fill();
 
-    const meWidth = (720 * mePct) / 100;
-    ctx.fillStyle = '#E1306C';
-    ctx.roundRect(180, 1090, meWidth, 24, 12);
-    ctx.fill();
+    const meWidth = Math.max(0, Math.min(720, (720 * mePct) / 100));
+    if (meWidth > 0) {
+      ctx.fillStyle = theme.accent;
+      drawRoundedRect(ctx, 180, 1094, meWidth, 24, 12);
+      ctx.fill();
+    }
 
-    ctx.fillStyle = '#833AB4';
-    ctx.roundRect(180 + meWidth, 1090, 720 - meWidth, 24, 12);
-    ctx.fill();
+    if (720 - meWidth > 0) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
+      drawRoundedRect(ctx, 180 + meWidth, 1094, 720 - meWidth, 24, 12);
+      ctx.fill();
+    }
 
     // Average Reply Speed Box
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.25)';
-    ctx.roundRect(140, 1230, 800, 170, 28);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.22)';
+    drawRoundedRect(ctx, 140, 1230, 800, 170, 28);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
     ctx.stroke();
 
-    ctx.fillStyle = '#FFFFFF';
+    ctx.fillStyle = theme.text;
     ctx.font = 'bold 30px sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('Avg Reply Speed', 180, 1280);
 
-    ctx.font = 'bold 34px sans-serif';
-    ctx.fillStyle = '#FFF';
+    ctx.font = 'bold 32px sans-serif';
+    ctx.fillStyle = theme.accent;
     ctx.fillText(`${meName}: ${avgResponseTimeMe}`, 180, 1340);
+    ctx.fillStyle = theme.text;
     ctx.fillText(`${partnerName}: ${avgResponseTimePartner}`, 560, 1340);
 
     // Top Emoji & Top Word Box
-    drawStatBox(140, 1430, 380, 150, topEmoji, 'Top Emoji', 'Most Used');
-    drawStatBox(560, 1430, 380, 150, '', `"${topWord}"`, 'Top Keyword');
+    drawStatBox(140, 1430, 380, 150, topEmoji, 'Top Emoji');
+    drawStatBox(560, 1430, 380, 150, `"${topWord}"`, 'Top Keyword');
 
     // Footer Watermark
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    ctx.fillStyle = theme.subText;
     ctx.font = 'bold 24px sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText('Created with Peeksta · 100% Private Client-Side Instagram Analyzer', 540, 1720);
+    ctx.fillText('Created with Peeksta · 100% Private Client-Side Analyzer', 540, 1720);
 
-    // Trigger Download
     const dataUrl = canvas.toDataURL('image/png');
     const link = document.createElement('a');
     link.download = `Peeksta-Recap-${activeThread.title.replace(/\s+/g, '_')}.png`;
@@ -258,99 +244,56 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Chat Recap and Story Card"
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: 'rgba(0, 0, 0, 0.85)',
-        backdropFilter: 'blur(12px)',
-        zIndex: 'var(--z-modal)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px'
-      }}
-      onClick={onClose}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="540px"
+      chatTheme={resolvedChatTheme}
+      ariaLabel="Chat Recap and Story Card"
     >
-      <div
-        style={{
-          width: '100%',
-          maxWidth: '520px',
-          maxHeight: '92vh',
-          overflowY: 'auto',
-          background: '#141414',
-          border: '1px solid rgba(255, 255, 255, 0.15)',
-          borderRadius: '24px',
-          padding: '24px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '20px',
-          boxShadow: '0 24px 64px rgba(0, 0, 0, 0.8)'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header */}
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <div>
-              <h3 style={{ fontSize: '16px', fontWeight: 800, color: '#FFF', margin: 0 }}>
-                Chat Recap & Story Card
-              </h3>
-              <span style={{ fontSize: '11px', color: '#8E8E8E' }}>
-                Shareable stats for {activeThread.title}
-              </span>
-            </div>
-          </div>
+      <ModalHeader
+        title="Chat Recap & Story Card"
+        subtitle={`Shareable stats for ${activeThread.title}`}
+        icon={<IconMessage size={18} />}
+        onClose={onClose}
+        closeLabel="Close chat recap"
+      />
 
-          <button
-            type="button"
-            aria-label="Close chat recap"
-            onClick={onClose}
-            style={{
-              background: '#262626',
-              border: 'none',
-              color: '#A8A8A8',
-              width: '32px',
-              height: '32px',
-              borderRadius: '50%',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center'
-            }}
-          >
-            <IconClose size={15} />
-          </button>
-        </div>
-
+      <ModalBody style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         {/* Theme Selector Pills */}
-        <div style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-          {Object.keys(themes).map((tKey) => (
-            <button
-              key={tKey}
-              onClick={() => setSelectedTheme(tKey)}
-              style={{
-                padding: '6px 14px',
-                borderRadius: '20px',
-                border: selectedTheme === tKey ? '2px solid #E1306C' : '1px solid rgba(255, 255, 255, 0.1)',
-                background: selectedTheme === tKey ? 'rgba(225, 48, 108, 0.2)' : '#1F1F1F',
-                color: selectedTheme === tKey ? '#FFF' : '#A8A8A8',
-                fontSize: '11.5px',
-                fontWeight: 600,
-                cursor: 'pointer',
-                whiteSpace: 'nowrap'
-              }}
-            >
-              {themes[tKey].name}
-            </button>
-          ))}
+        <div
+          style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '2px' }}
+          role="group"
+          aria-label="Recap card color themes"
+        >
+          {Object.values(CHAT_RECAP_THEMES).map((t) => {
+            const active = selectedTheme === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setSelectedTheme(t.id)}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: 'var(--radius-pill)',
+                  border: active
+                    ? '1.5px solid var(--bento-accent, var(--brand-primary))'
+                    : '1px solid var(--border-subtle)',
+                  backgroundColor: active
+                    ? 'var(--bento-accent-soft, var(--brand-soft))'
+                    : 'var(--surface-canvas)',
+                  color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap'
+                }}
+              >
+                {t.name}
+              </button>
+            );
+          })}
         </div>
 
         {/* 9:16 PREVIEW STORY CARD */}
@@ -358,38 +301,76 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
           ref={cardRef}
           style={{
             background: theme.bg,
-            borderRadius: '24px',
-            padding: '24px 20px',
+            borderRadius: 'var(--radius-xl)',
+            padding: '22px 20px',
             color: theme.text,
             display: 'flex',
             flexDirection: 'column',
-            gap: '16px',
-            boxShadow: '0 12px 32px rgba(0,0,0,0.5)',
+            gap: '14px',
+            flexShrink: 0,
+            boxShadow: 'var(--shadow-card)',
             position: 'relative',
             overflow: 'hidden'
           }}
         >
           {/* Top Brand Tag */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-            <span style={{ fontSize: '10px', fontWeight: 800, letterSpacing: '1px', textTransform: 'uppercase', opacity: 0.9 }}>
+            <span
+              style={{
+                fontFamily: 'var(--font-mono)',
+                fontSize: '10.5px',
+                fontWeight: 700,
+                letterSpacing: '0.08em',
+                textTransform: 'uppercase',
+                color: theme.accent
+              }}
+            >
               PEEKSTA CHAT RECAP
             </span>
-            <span style={{ fontSize: '10px', fontWeight: 700, background: 'rgba(0,0,0,0.3)', padding: '2px 8px', borderRadius: '10px' }}>
+            <span
+              style={{
+                fontSize: '10.5px',
+                fontWeight: 700,
+                background: theme.cardBg,
+                border: '1px solid rgba(255, 255, 255, 0.16)',
+                padding: '3px 9px',
+                borderRadius: 'var(--radius-pill)',
+                color: theme.text
+              }}
+            >
               100% PRIVATE
             </span>
           </div>
 
           {/* User Avatars & Names */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '4px' }}>
-            <div style={{ display: 'flex', marginLeft: '6px' }}>
-              <UserAvatar username={meName} size={42} style={{ border: '2px solid #FFF' }} />
-              <UserAvatar username={partnerName} size={42} style={{ marginLeft: '-14px', border: '2px solid #FFF' }} />
+          <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '2px' }}>
+            <div style={{ display: 'flex', alignItems: 'center' }}>
+              <UserAvatar
+                username={meName}
+                size={42}
+                isDark={true}
+                style={{ border: '2px solid rgba(255, 255, 255, 0.85)' }}
+              />
+              <UserAvatar
+                username={partnerName}
+                size={42}
+                isDark={true}
+                style={{ marginLeft: '-12px', border: '2px solid rgba(255, 255, 255, 0.85)' }}
+              />
             </div>
-            <div>
-              <h4 style={{ fontSize: '16px', fontWeight: 800, margin: 0, color: '#FFF' }}>
+            <div style={{ minWidth: 0 }}>
+              <h4
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: '16px',
+                  fontWeight: 800,
+                  margin: 0,
+                  color: theme.text
+                }}
+              >
                 {activeThread.title}
               </h4>
-              <span style={{ fontSize: '11px', opacity: 0.85 }}>
+              <span style={{ fontSize: '11.5px', color: theme.subText }}>
                 {totalMsgs.toLocaleString()} total messages
               </span>
             </div>
@@ -399,106 +380,144 @@ export default function ChatRecapModal({ isOpen = false, onClose, activeThread, 
           <div
             style={{
               background: theme.cardBg,
-              backdropFilter: 'blur(8px)',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-              borderRadius: '16px',
+              border: '1px solid rgba(255, 255, 255, 0.16)',
+              borderRadius: 'var(--radius-lg)',
               padding: '16px',
               textAlign: 'center'
             }}
           >
-            <div style={{ fontSize: '38px', fontWeight: 900, color: '#FFF', lineHeight: 1 }}>
+            <div
+              style={{
+                fontFamily: 'var(--font-display)',
+                fontSize: '38px',
+                fontWeight: 800,
+                color: theme.text,
+                lineHeight: 1
+              }}
+            >
               {totalMsgs.toLocaleString()}
             </div>
-            <div style={{ fontSize: '10.5px', fontWeight: 800, textTransform: 'uppercase', tracking: '0.5px', marginTop: '4px', opacity: 0.9 }}>
+            <div
+              style={{
+                fontSize: '10.5px',
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: '0.5px',
+                marginTop: '6px',
+                color: theme.accent
+              }}
+            >
               Messages Exchanged
             </div>
           </div>
 
           {/* 2x2 Highlights Grid */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '10px' }}>
-            <div style={{ background: theme.cardBg, padding: '12px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div style={{ fontSize: '16px', fontWeight: 800 }}>{maxStreakDays} Days</div>
-              <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase', marginTop: '2px' }}>Day Streak</div>
+            <div
+              style={{
+                background: theme.cardBg,
+                padding: '12px',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid rgba(255, 255, 255, 0.14)'
+              }}
+            >
+              <div style={{ fontSize: '16px', fontWeight: 800, color: theme.text }}>{maxStreakDays} Days</div>
+              <div style={{ fontSize: '10px', color: theme.subText, textTransform: 'uppercase', marginTop: '2px' }}>
+                Day Streak
+              </div>
             </div>
-            <div style={{ background: theme.cardBg, padding: '12px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div style={{ fontSize: '16px', fontWeight: 800 }}>{uniqueActiveDays} Days</div>
-              <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase', marginTop: '2px' }}>Active Days</div>
+            <div
+              style={{
+                background: theme.cardBg,
+                padding: '12px',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid rgba(255, 255, 255, 0.14)'
+              }}
+            >
+              <div style={{ fontSize: '16px', fontWeight: 800, color: theme.text }}>{uniqueActiveDays} Days</div>
+              <div style={{ fontSize: '10px', color: theme.subText, textTransform: 'uppercase', marginTop: '2px' }}>
+                Active Days
+              </div>
             </div>
-            <div style={{ background: theme.cardBg, padding: '12px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div style={{ fontSize: '14px', fontWeight: 800 }}>{peakHourStr}</div>
-              <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase', marginTop: '2px' }}>Peak Hour</div>
+            <div
+              style={{
+                background: theme.cardBg,
+                padding: '12px',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid rgba(255, 255, 255, 0.14)'
+              }}
+            >
+              <div style={{ fontSize: '14px', fontWeight: 800, color: theme.text }}>{peakHourStr}</div>
+              <div style={{ fontSize: '10px', color: theme.subText, textTransform: 'uppercase', marginTop: '2px' }}>
+                Peak Hour
+              </div>
             </div>
-            <div style={{ background: theme.cardBg, padding: '12px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)' }}>
-              <div style={{ fontSize: '14px', fontWeight: 800 }}>{peakDayStr}</div>
-              <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase', marginTop: '2px' }}>Peak Day</div>
+            <div
+              style={{
+                background: theme.cardBg,
+                padding: '12px',
+                borderRadius: 'var(--radius-md)',
+                border: '1px solid rgba(255, 255, 255, 0.14)'
+              }}
+            >
+              <div style={{ fontSize: '14px', fontWeight: 800, color: theme.text }}>{peakDayStr}</div>
+              <div style={{ fontSize: '10px', color: theme.subText, textTransform: 'uppercase', marginTop: '2px' }}>
+                Peak Day
+              </div>
             </div>
           </div>
 
           {/* Reply Speed & Top Emoji Bar */}
-          <div style={{ background: theme.cardBg, padding: '12px 14px', borderRadius: '14px', border: '1px solid rgba(255, 255, 255, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div
+            style={{
+              background: theme.cardBg,
+              padding: '12px 14px',
+              borderRadius: 'var(--radius-md)',
+              border: '1px solid rgba(255, 255, 255, 0.14)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px'
+            }}
+          >
             <div>
-              <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase' }}>Avg Reply Speed</div>
-              <div style={{ fontSize: '13px', fontWeight: 800, marginTop: '2px' }}>
+              <div style={{ fontSize: '10px', color: theme.subText, textTransform: 'uppercase' }}>
+                Avg Reply Speed
+              </div>
+              <div style={{ fontSize: '13px', fontWeight: 800, marginTop: '2px', color: theme.text }}>
                 {meName}: {avgResponseTimeMe}
               </div>
             </div>
             <div style={{ textAlign: 'right' }}>
-              <div style={{ fontSize: '9.5px', opacity: 0.8, textTransform: 'uppercase' }}>Top Emoji</div>
-              <div style={{ fontSize: '20px' }}>{topEmoji}</div>
+              <div style={{ fontSize: '10px', color: theme.subText, textTransform: 'uppercase' }}>
+                Top Emoji
+              </div>
+              <div style={{ fontSize: '20px', lineHeight: 1.1 }}>{topEmoji}</div>
             </div>
           </div>
 
           {/* Footer watermark */}
-          <div style={{ textAlign: 'center', fontSize: '9.5px', opacity: 0.7, marginTop: '2px' }}>
+          <div style={{ textAlign: 'center', fontSize: '10px', color: theme.subText, marginTop: '2px' }}>
             Generated with Peeksta · Instagram Chat Studio
           </div>
         </div>
+      </ModalBody>
 
-        {/* Action Buttons */}
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginTop: '4px' }}>
-          <button
-            onClick={handleDownloadPNG}
-            style={{
-              padding: '12px',
-              borderRadius: '90px',
-              border: 'none',
-              background: 'var(--sl-primary)',
-              color: '#FFF',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px',
-              boxShadow: '0 4px 14px rgba(225, 48, 108, 0.4)'
-            }}
-          >
-            <IconDownload size={16} /> Download PNG Card
-          </button>
+      <ModalFooter style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <Button variant="outline" size="md" onClick={handleCopySummary} style={{ flex: '1 1 180px' }}>
+          {copyStatus === 'copied' ? <IconCheckCircle size={15} /> : <IconCopy size={15} />}
+          {copyStatus === 'copied'
+            ? 'Copied Summary!'
+            : copyStatus === 'failed'
+            ? 'Clipboard Unavailable'
+            : 'Copy Text Stats'}
+        </Button>
 
-          <button
-            onClick={handleCopySummary}
-            style={{
-              padding: '12px',
-              borderRadius: '14px',
-              border: '1px solid rgba(255, 255, 255, 0.15)',
-              background: '#262626',
-              color: copied ? '#10B981' : '#FFF',
-              fontSize: '13px',
-              fontWeight: 700,
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '6px'
-            }}
-          >
-            {copied ? <IconCheckCircle size={16} /> : <IconCopy size={16} />}
-            {copied ? 'Copied Summary!' : 'Copy Text Stats'}
-          </button>
-        </div>
-      </div>
-    </div>
+        <Button variant="primary" size="md" onClick={handleDownloadPNG} style={{ flex: '1 1 180px' }}>
+          <IconDownload size={15} />
+          Download PNG Card
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }

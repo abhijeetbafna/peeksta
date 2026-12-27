@@ -1,0 +1,249 @@
+/* ==========================================================================
+   PEEKSTA DESIGN TOKENS — WARM EDITORIAL INTELLIGENCE
+   ========================================================================== */
+
+:root {
+  /* --- Brand Primary (Aubergine Heritage) --- */
+  --brand-primary: #4A154B;
+  --brand-hover: #611F69;
+  --brand-deep: #3A103B;
+  --brand-soft: #F5ECF7;
+  --brand-border: #DEC7E3;
+  --brand-glow: rgba(74, 21, 75, 0.14);
+
+  /* --- Workspace Surfaces --- */
+  --surface-canvas: #F7F5F2;
+  --surface-elevated: #FFFFFF;
+  --surface-subtle: #EFECE6;
+  --surface-lavender: #F7EFF9;
+  --surface-aubergine: #4A154B;
+
+  /* --- Ink & Borders (WCAG AA Verified >= 4.5:1) --- */
+  --ink-primary: #1C1917;
+  --ink-secondary: #57534E;
+  --ink-muted: #6B655E;
+  --ink-on-brand: #FFFFFF;
+  --ink-link: #1264A3;
+  --ink-link-hover: #0B4F82;
+  --border-subtle: #E6E1D9;
+  --border-strong: #CFC7BA;
+
+  /* --- Semantic Status Palette --- */
+  --status-success: #0F766E;
+  --status-success-soft: #ECFDF9;
+  --status-success-border: #99F6E4;
+
+  --status-danger: #BE123C;
+  --status-danger-soft: #FFF1F2;
+  --status-danger-border: #FECDD3;
+
+  --status-warning: #B45309;
+  --status-warning-soft: #FFFBEB;
+  --status-warning-border: #FDE68A;
+
+  --status-info: #1D4ED8;
+  --status-info-soft: #EFF6FF;
+  --status-info-border: #BFDBFE;
+
+  /* --- Typography (Bundled Open-Source Variable Fonts) --- */
+  --font-sans: 'Inter Variable', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-display: 'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* --- Spacing Scale (4px Base Grid) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* --- Radii --- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-2xl: 24px;
+  --radius-pill: 9999px;
+
+  /* --- Shadows --- */
+  --shadow-xs: 0 1px 2px rgba(28, 25, 23, 0.04);
+  --shadow-sm: 0 1px 3px rgba(28, 25, 23, 0.06), 0 1px 2px rgba(28, 25, 23, 0.04);
+  --shadow-card: 0 1px 3px rgba(28, 25, 23, 0.04), 0 8px 24px -6px rgba(28, 25, 23, 0.06);
+  --shadow-hover: 0 12px 32px -6px rgba(74, 21, 75, 0.12);
+  --shadow-modal: 0 24px 64px -12px rgba(28, 25, 23, 0.24);
+
+  /* --- Z-Index Scale --- */
+  --z-sticky: 40;
+  --z-sidebar: 50;
+  --z-overlay: 100;
+  --z-modal: 200;
+  --z-tooltip: 250;
+  --z-toast: 300;
+
+  /* --- Motion --- */
+  --transition-fast: 150ms cubic-bezier(0.16, 1, 0.3, 1);
+  --transition-base: 180ms cubic-bezier(0.16, 1, 0.3, 1);
+
+  /* --- Scoped Chat Defaults (Light default when outside chat container) --- */
+  --chat-bg: var(--surface-canvas);
+  --chat-surface: var(--surface-elevated);
+  --chat-elev: var(--surface-subtle);
+  --chat-ink: var(--ink-primary);
+  --chat-muted: var(--ink-secondary);
+  --chat-border: var(--border-subtle);
+  --chat-bubble-in: var(--surface-subtle);
+  --chat-bubble-out: var(--brand-primary);
+  --chat-bubble-out-ink: var(--ink-on-brand);
+
+  /* --- Legacy Dark Chat Tokens (for smooth M4 transition) --- */
+  --chat-dark-bg: #111015;
+  --chat-dark-surface: #18161E;
+  --chat-dark-elev: #23202B;
+  --chat-dark-muted: #A6A0B0;
+  --chat-dark-border: rgba(255, 255, 255, 0.10);
+
+  /* --- Legacy --sl-* Aliases --- */
+  --sl-primary: var(--brand-primary);
+  --sl-primary-deep: var(--brand-deep);
+  --sl-primary-press: var(--brand-hover);
+  --sl-primary-tint: #592466;
+  --sl-on-primary: var(--ink-on-brand);
+  --sl-on-aubergine-mute: #D9BDDE;
+  --sl-ink: var(--ink-primary);
+  --sl-ink-mute: var(--ink-secondary);
+  --sl-link-blue: var(--ink-link);
+  --sl-link-hover: var(--ink-link-hover);
+  --sl-canvas: var(--surface-elevated);
+  --sl-canvas-cream: var(--surface-canvas);
+  --sl-canvas-lavender: var(--surface-lavender);
+  --sl-surface-elev: var(--surface-elevated);
+  --sl-surface-aubergine: var(--surface-aubergine);
+  --sl-hairline: var(--border-subtle);
+  --sl-hairline-strong: var(--ink-primary);
+  --sl-error: var(--status-danger);
+  --sl-success: var(--status-success);
+  --sl-radius-xs: var(--radius-xs);
+  --sl-radius-sm: var(--radius-sm);
+  --sl-radius-md: var(--radius-md);
+  --sl-radius-lg: var(--radius-lg);
+  --sl-radius-xl: var(--radius-xl);
+  --sl-radius-xxl: 48px;
+  --sl-radius-pill: var(--radius-pill);
+  --sl-space-xs: var(--space-1);
+  --sl-space-sm: var(--space-2);
+  --sl-space-md: var(--space-3);
+  --sl-space-lg: var(--space-4);
+  --sl-space-xl: var(--space-5);
+  --sl-space-xxl: var(--space-6);
+  --sl-space-huge: var(--space-7);
+  --sl-font-sans: var(--font-sans);
+  --sl-font-display: var(--font-display);
+  --sl-font-mono: var(--font-mono);
+
+  /* --- Legacy --bento-* & Semantic Aliases --- */
+  --bento-bg: var(--surface-canvas);
+  --bento-card: var(--surface-elevated);
+  --bento-card-bg: var(--surface-elevated);
+  --bento-card-subtle: var(--surface-subtle);
+  --bento-sidebar: var(--surface-elevated);
+  --bento-accent: var(--brand-primary);
+  --bento-accent-hover: var(--brand-hover);
+  --bento-accent-soft: var(--brand-soft);
+  --bento-accent-border: var(--brand-border);
+  --bento-accent-glow: var(--brand-glow);
+  --bento-purple: var(--brand-primary);
+  --bento-purple-soft: var(--brand-soft);
+  --bento-purple-border: var(--brand-border);
+  --bento-green: var(--status-success);
+  --bento-green-soft: var(--status-success-soft);
+  --bento-green-border: var(--status-success-border);
+  --bento-text-main: var(--ink-primary);
+  --bento-text-muted: var(--ink-secondary);
+  --bento-text-light: var(--ink-muted);
+  --bento-text-white: var(--ink-on-brand);
+  --bento-rose: var(--status-danger);
+  --bento-rose-soft: var(--status-danger-soft);
+  --bento-rose-border: var(--status-danger-border);
+  --bento-amber: var(--status-warning);
+  --bento-amber-soft: var(--status-warning-soft);
+  --bento-amber-border: var(--status-warning-border);
+  --bento-blue: var(--status-info);
+  --bento-blue-soft: var(--status-info-soft);
+  --bento-blue-border: var(--status-info-border);
+  --bento-border: var(--border-subtle);
+  --bento-border-subtle: var(--border-subtle);
+  --bento-border-active: var(--brand-primary);
+  --bento-shadow-xs: var(--shadow-xs);
+  --bento-shadow-sm: var(--shadow-sm);
+  --bento-shadow-card: var(--shadow-card);
+  --bento-shadow-hover: var(--shadow-hover);
+  --bento-shadow-modal: var(--shadow-modal);
+  --bento-radius-sm: var(--radius-sm);
+  --bento-radius-md: var(--radius-md);
+  --bento-radius-lg: var(--radius-lg);
+  --bento-radius-xl: var(--radius-xl);
+  --bento-radius-2xl: var(--radius-2xl);
+  --bento-radius-pill: var(--radius-pill);
+  --bento-font: var(--font-sans);
+  --bento-font-mono: var(--font-mono);
+  --bento-transition: all var(--transition-base);
+  --accent-emerald: var(--status-success);
+  --accent-rose: var(--status-danger);
+}
+
+/* ==========================================================================
+   SCOPED DM CHAT SURFACES (Inherited by Portaled Modals via data-chat-theme)
+   ========================================================================== */
+
+[data-chat-theme="dark"] {
+  --chat-bg: #111015;
+  --chat-surface: #18161E;
+  --chat-elev: #23202B;
+  --chat-ink: #F5F3F7;
+  --chat-muted: #A6A0B0;
+  --chat-border: rgba(255, 255, 255, 0.10);
+  --chat-bubble-in: #23202B;
+  --chat-bubble-out: #4A154B;
+  --chat-bubble-out-ink: #FFFFFF;
+
+  /* Map modal/UI tokens inside dark chat portals */
+  --surface-canvas: #111015;
+  --surface-elevated: #18161E;
+  --surface-subtle: #23202B;
+  --surface-lavender: #2A1D33;
+  --ink-primary: #F5F3F7;
+  --ink-secondary: #C4BFCF;
+  --ink-muted: #A6A0B0;
+  --border-subtle: rgba(255, 255, 255, 0.10);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --bento-bg: #111015;
+  --bento-card: #18161E;
+  --bento-card-bg: #18161E;
+  --bento-card-subtle: #23202B;
+  --bento-text-main: #F5F3F7;
+  --bento-text-muted: #A6A0B0;
+  --bento-text-light: #8C8599;
+  --bento-border: rgba(255, 255, 255, 0.10);
+  --bento-border-subtle: rgba(255, 255, 255, 0.08);
+  --bento-accent: #C084FC;
+  --bento-accent-soft: rgba(192, 132, 252, 0.14);
+  --bento-accent-border: rgba(192, 132, 252, 0.30);
+}
+
+[data-chat-theme="light"] {
+  --chat-bg: var(--surface-canvas);
+  --chat-surface: var(--surface-elevated);
+  --chat-elev: var(--surface-subtle);
+  --chat-ink: var(--ink-primary);
+  --chat-muted: var(--ink-secondary);
+  --chat-border: var(--border-subtle);
+  --chat-bubble-in: var(--surface-subtle);
+  --chat-bubble-out: var(--brand-primary);
+  --chat-bubble-out-ink: var(--ink-on-brand);
+}

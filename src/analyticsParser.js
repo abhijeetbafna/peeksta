@@ -1,15 +1,16 @@
 // Parsers for Instagram DM messages, likes, and security health audit
+import { ANALYTICS_BADGE_ICONS, SECURITY_GRADE_STYLES } from './theme/theme';
 
 // Helper to fix double-encoded UTF-8 strings common in Instagram JSON exports
 export function fixInstagramEncoding(str) {
   if (!str || typeof str !== 'string') return str || '';
   try {
     return decodeURIComponent(escape(str));
-  } catch (e) {
+  } catch {
     try {
       const bytes = Uint8Array.from([...str].map(c => c.charCodeAt(0)));
       return new TextDecoder('utf-8').decode(bytes);
-    } catch (err) {
+    } catch {
       return str;
     }
   }
@@ -126,8 +127,10 @@ export function parseMessageThread(contentStr, filePath) {
       return parsedMsgObj;
     });
 
-    // Extract thread folder key
-    const folderMatch = filePath.match(/inbox[/\\]([^/\\]+)/i);
+    // Extract thread folder key across Instagram export message directories
+    const folderMatch = filePath.match(
+      /(?:inbox|message_requests|filtered_threads|archived_threads|e2ee_cutover|secret_conversations)[/\\]([^/\\]+)/i
+    );
     const threadKey = folderMatch ? folderMatch[1] : title;
 
     let latestTimestamp = 0;
@@ -153,7 +156,7 @@ export function parseMessageThread(contentStr, filePath) {
       earliestDate: earliestTimestamp !== Infinity ? new Date(earliestTimestamp).toLocaleDateString() : null,
       latestTimestamp
     };
-  } catch (err) {
+  } catch {
     return null;
   }
 }
@@ -573,7 +576,7 @@ export function computeThreadAnalytics(thread, currentUserName = '') {
   let peakDateCount = 0;
   let peakDateMsgId = firstMsg ? firstMsg.id : null;
 
-  for (const [key, item] of dateCountsMap.entries()) {
+  for (const item of dateCountsMap.values()) {
     if (item.count > peakDateCount) {
       peakDateCount = item.count;
       peakDateStr = item.formattedDate;
@@ -600,32 +603,172 @@ export function computeThreadAnalytics(thread, currentUserName = '') {
   const monthlyCounts = Array.from(monthlyMap.values()).sort((a, b) => a.key.localeCompare(b.key));
   onThisDay.sort((a, b) => a.yearsAgo - b.yearsAgo);
 
+  // Extended Analytics: Cadence, Response Speed Buckets, Time-of-Day, Length Mix, Content Mix, Shared Domains
+  const median = (arr) => {
+    if (!arr.length) return 0;
+    const sorted = [...arr].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+  };
+  const bucketResponseTimes = (arr) => {
+    const b = [0, 0, 0, 0]; // <1m, 1-5m, 5-60m, 1-12h
+    for (const sec of arr) {
+      if (sec < 60) b[0]++;
+      else if (sec < 300) b[1]++;
+      else if (sec < 3600) b[2]++;
+      else b[3]++;
+    }
+    return b;
+  };
+  const responseBucketsMe = bucketResponseTimes(meResponseTimes);
+  const responseBucketsPartner = bucketResponseTimes(partnerResponseTimes);
+  const medianResponseTimeMe = formatSec(median(meResponseTimes));
+  const medianResponseTimePartner = formatSec(median(partnerResponseTimes));
+
+  const firstTs = firstMsg && firstMsg.timestamp > 0 ? firstMsg.timestamp : 0;
+  const lastTs = lastMsg && lastMsg.timestamp > 0 ? lastMsg.timestamp : 0;
+  const chatSpanDays = firstTs && lastTs && lastTs >= firstTs
+    ? Math.max(1, Math.round((lastTs - firstTs) / (1000 * 3600 * 24)) + 1)
+    : sortedDates.length;
+  const avgMsgsPerActiveDay = sortedDates.length > 0
+    ? Math.round((totalMsgs / sortedDates.length) * 10) / 10
+    : 0;
+
+  let longestBurst = { count: 0, sender: '' };
+  let curBurstCount = 0;
+  let curBurstSender = '';
+  let longestGap = { days: 0, date: '' };
+  let prevTs = 0;
+
+  let todNight = 0, todMorning = 0, todAfternoon = 0, todEvening = 0;
+  let lenShort = 0, lenMedium = 0, lenLong = 0;
+  let textOnlyCount = 0, videoCountTotal = 0, reactionsTotal = 0;
+  const domainMap = new Map();
+  const urlRegex = /https?:\/\/[^\s)>"']+/gi;
+
+  for (const msg of messages) {
+    const s = msg.sender || 'Unknown';
+    if (s === curBurstSender) {
+      curBurstCount++;
+    } else {
+      curBurstSender = s;
+      curBurstCount = 1;
+    }
+    if (curBurstCount > longestBurst.count) {
+      longestBurst = { count: curBurstCount, sender: s };
+    }
+
+    if (msg.timestamp > 0) {
+      if (prevTs > 0 && msg.timestamp > prevTs) {
+        const gapDays = (msg.timestamp - prevTs) / (1000 * 3600 * 24);
+        if (gapDays > longestGap.days) {
+          longestGap = {
+            days: Math.round(gapDays * 10) / 10,
+            date: new Date(msg.timestamp).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+          };
+        }
+      }
+      prevTs = msg.timestamp;
+
+      const hr = new Date(msg.timestamp).getHours();
+      if (hr < 6) todNight++;
+      else if (hr < 12) todMorning++;
+      else if (hr < 18) todAfternoon++;
+      else todEvening++;
+    }
+
+    const hasPhotos = (msg.photos || []).length > 0;
+    const hasVideos = (msg.videos || []).length > 0;
+    const hasAudio = (msg.audioFiles || []).length > 0;
+    const isReel = isReelMessage(msg);
+    if (hasVideos) videoCountTotal += msg.videos.length;
+    if (Array.isArray(msg.reactions)) reactionsTotal += msg.reactions.length;
+
+    if (!hasPhotos && !hasVideos && !hasAudio && !isReel && msg.content && msg.content.trim()) {
+      textOnlyCount++;
+    }
+
+    if (msg.content && msg.content.trim()) {
+      const wc = msg.content.trim().split(/\s+/).filter(Boolean).length;
+      if (wc <= 3) lenShort++;
+      else if (wc <= 10) lenMedium++;
+      else lenLong++;
+
+      const urls = msg.content.match(urlRegex);
+      if (urls) {
+        for (const rawUrl of urls) {
+          try {
+            const host = new URL(rawUrl).hostname.replace(/^www\./i, '').toLowerCase();
+            if (host) domainMap.set(host, (domainMap.get(host) || 0) + 1);
+          } catch {
+            // Ignore malformed URLs
+          }
+        }
+      }
+    }
+
+    if (msg.share?.link) {
+      try {
+        const host = new URL(msg.share.link).hostname.replace(/^www\./i, '').toLowerCase();
+        if (host) domainMap.set(host, (domainMap.get(host) || 0) + 1);
+      } catch {
+        // Ignore malformed share links
+      }
+    }
+  }
+
+  const timeOfDayBuckets = [
+    { label: 'Night (12–6 AM)', count: todNight },
+    { label: 'Morning (6 AM–12 PM)', count: todMorning },
+    { label: 'Afternoon (12–6 PM)', count: todAfternoon },
+    { label: 'Evening (6 PM–12 AM)', count: todEvening }
+  ];
+
+  const lengthBuckets = [
+    { label: 'Short (1–3 words)', count: lenShort },
+    { label: 'Medium (4–10 words)', count: lenMedium },
+    { label: 'Long (11+ words)', count: lenLong }
+  ];
+
+  const contentMix = {
+    textOnly: textOnlyCount,
+    photos: photosMe + photosPartner,
+    videos: videoCountTotal,
+    reelsOrLinks: reelsMe + reelsPartner,
+    audio: audioMe + audioPartner,
+    reactions: reactionsTotal
+  };
+
+  const topDomains = Array.from(domainMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6);
+
   // Dynamic Personality Badges
   const badges = [];
   const lateNightTotal = lateNightCountMe + lateNightCountPartner;
   if (totalMsgs > 0 && (lateNightTotal / totalMsgs) > 0.12) {
-    badges.push({ icon: '🦉', title: 'Night Owls', desc: `${Math.round((lateNightTotal / totalMsgs) * 100)}% of messages sent past midnight` });
+    badges.push({ icon: ANALYTICS_BADGE_ICONS.moon, title: 'Night Owls', desc: `${Math.round((lateNightTotal / totalMsgs) * 100)}% of messages sent past midnight` });
   }
   if (reelsMe + reelsPartner >= 5) {
-    badges.push({ icon: '🎬', title: 'Reels Lovers', desc: `${reelsMe + reelsPartner} shared reels in this chat` });
+    badges.push({ icon: ANALYTICS_BADGE_ICONS.film, title: 'Reels Lovers', desc: `${reelsMe + reelsPartner} shared reels in this chat` });
   }
   if (avgSecMe > 0 && avgSecMe < 300) {
-    badges.push({ icon: '⚡', title: `${meName} Speed Replier`, desc: 'Replies in under 5 minutes on average' });
+    badges.push({ icon: ANALYTICS_BADGE_ICONS.speed, title: `${meName} Speed Replier`, desc: 'Replies in under 5 minutes on average' });
   }
   if (avgSecPartner > 0 && avgSecPartner < 300) {
-    badges.push({ icon: '⚡', title: `${partnerName} Speed Replier`, desc: 'Replies in under 5 minutes on average' });
+    badges.push({ icon: ANALYTICS_BADGE_ICONS.speed, title: `${partnerName} Speed Replier`, desc: 'Replies in under 5 minutes on average' });
   }
   if (maxStreak >= 4) {
-    badges.push({ icon: '🔥', title: `${maxStreak}-Day Streak`, desc: 'Unbroken consecutive chat streak record' });
+    badges.push({ icon: ANALYTICS_BADGE_ICONS.streak, title: `${maxStreak}-Day Streak`, desc: 'Unbroken consecutive chat streak record' });
   }
   if (audioMe + audioPartner >= 3) {
-    badges.push({ icon: '🎙️', title: 'Voice Note Fans', desc: `${audioMe + audioPartner} voice notes exchanged` });
+    badges.push({ icon: ANALYTICS_BADGE_ICONS.mic, title: 'Voice Note Fans', desc: `${audioMe + audioPartner} voice notes exchanged` });
   }
   if (avgWordsMe > 12 || avgWordsPartner > 12) {
-    badges.push({ icon: '📜', title: 'Deep Storytellers', desc: 'Sends rich & expressive messages' });
+    badges.push({ icon: ANALYTICS_BADGE_ICONS.book, title: 'Deep Storytellers', desc: 'Sends rich & expressive messages' });
   }
   if (badges.length === 0) {
-    badges.push({ icon: '✨', title: 'Vibrant Dynamic Duo', desc: 'Active & engaged chat partners' });
+    badges.push({ icon: ANALYTICS_BADGE_ICONS.users, title: 'Active Conversation', desc: 'Engaged and balanced chat partners' });
   }
 
   return {
@@ -638,6 +781,18 @@ export function computeThreadAnalytics(thread, currentUserName = '') {
     partnerPct,
     avgResponseTimeMe: formatSec(avgSecMe),
     avgResponseTimePartner: formatSec(avgSecPartner),
+    medianResponseTimeMe,
+    medianResponseTimePartner,
+    responseBucketsMe,
+    responseBucketsPartner,
+    chatSpanDays,
+    avgMsgsPerActiveDay,
+    longestBurst,
+    longestGap,
+    timeOfDayBuckets,
+    lengthBuckets,
+    contentMix,
+    topDomains,
     hourlyCounts,
     peakHourStr,
     dayCounts,
@@ -787,28 +942,26 @@ export function computeSecurityHealth(dataSets) {
   score = Math.max(20, Math.min(100, score));
 
   let grade = 'B';
-  let gradeColor = '#ca8a04';
   if (score >= 90) {
     grade = 'A+';
-    gradeColor = 'var(--accent-emerald)';
   } else if (score >= 80) {
     grade = 'A';
-    gradeColor = 'var(--accent-emerald)';
   } else if (score >= 65) {
     grade = 'B';
-    gradeColor = '#ca8a04';
   } else if (score >= 50) {
     grade = 'C';
-    gradeColor = 'var(--accent-rose)';
   } else {
     grade = 'D';
-    gradeColor = 'var(--accent-rose)';
   }
+
+  const gradeStyle = SECURITY_GRADE_STYLES[grade] || SECURITY_GRADE_STYLES.B;
+  const gradeColor = gradeStyle.color;
 
   return {
     score,
     grade,
     gradeColor,
+    gradeStyle,
     findings,
     recommendations
   };

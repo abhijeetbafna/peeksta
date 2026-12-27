@@ -1,14 +1,19 @@
 import { useState, useEffect } from 'react';
 import './LandingPage.css';
 import LegalPolicyModal from './LegalPolicyModal.jsx';
-
-const PeekstaMark = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-    <rect x="2" y="2" width="20" height="20" rx="6" fill="#4a154b" />
-    <circle cx="12" cy="12" r="5" stroke="#ffffff" strokeWidth="2.2" />
-    <circle cx="12" cy="12" r="2" fill="#ffffff" />
-  </svg>
-);
+import { PeekstaLogo } from './components/PeekstaLogo';
+import { Tabs, TabsList, TabsTrigger, TabsContent } from './components/ui';
+import {
+  IconShield,
+  IconUsers,
+  IconMessage,
+  IconClock,
+  IconMenu,
+  IconClose,
+  IconUpload,
+  IconPlay,
+  IconArrowUpRight
+} from './icons';
 
 const PREVIEW_VIEWS = {
   reciprocity: {
@@ -17,8 +22,8 @@ const PREVIEW_VIEWS = {
       { value: '142', label: 'Non-Followers' }
     ],
     rows: [
-      { handle: '@design_weekly', tag: 'Mutual' },
-      { handle: '@studio_archive', tag: 'VIP Whitelist' }
+      { handle: '@design_weekly', tag: 'Mutual', tone: 'success' },
+      { handle: '@studio_archive', tag: 'VIP Whitelist', tone: 'brand' }
     ]
   },
   dms: {
@@ -27,8 +32,8 @@ const PREVIEW_VIEWS = {
       { value: '14m', label: 'Median Reply Speed' }
     ],
     rows: [
-      { handle: '@alexperez', tag: 'Active Streak' },
-      { handle: '@sarah_adams', tag: 'Voice Notes' }
+      { handle: '@alexperez', tag: 'Active Thread', tone: 'success' },
+      { handle: '@sarah_adams', tag: 'Voice Notes', tone: 'info' }
     ]
   },
   security: {
@@ -37,16 +42,23 @@ const PREVIEW_VIEWS = {
       { value: '2FA', label: 'Verified Active' }
     ],
     rows: [
-      { handle: 'Local IndexedDB', tag: 'Zero Uploads' },
-      { handle: 'Exported ZIP', tag: 'In-Memory Only' }
+      { handle: 'Local IndexedDB', tag: 'Zero Uploads', tone: 'success' },
+      { handle: 'Exported ZIP', tag: 'In-Memory Only', tone: 'brand' }
     ]
   }
 };
+
+const PREVIEW_TABS = [
+  { id: 'reciprocity', label: 'Audience' },
+  { id: 'dms', label: 'DMs' },
+  { id: 'security', label: 'Security' }
+];
 
 export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo }) {
   const [policyTab, setPolicyTab] = useState(null);
   const [previewTab, setPreviewTab] = useState('reciprocity');
   const [isScrolled, setIsScrolled] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const onScroll = () => setIsScrolled(window.scrollY > 12);
@@ -55,24 +67,28 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
   }, []);
 
   const handleEnter = () => {
+    setMobileMenuOpen(false);
     const fn = onEnter || onEnterApp;
     if (fn) fn();
   };
 
   const handleDemo = () => {
+    setMobileMenuOpen(false);
     const fn = onDemo || onLoadDemo;
     if (fn) fn();
   };
 
-  const activePreview = PREVIEW_VIEWS[previewTab];
+  const openPolicy = (tab) => {
+    setMobileMenuOpen(false);
+    setPolicyTab(tab);
+  };
 
   return (
     <div className="sl-landing">
       <header className={`sl-nav ${isScrolled ? 'is-scrolled' : ''}`} role="banner">
         <div className="sl-nav-inner">
-          <a href="#top" className="sl-brand">
-            <PeekstaMark />
-            <span>Peeksta</span>
+          <a href="#top" className="sl-brand" aria-label="Peeksta Home">
+            <PeekstaLogo size={26} showWordmark={true} wordmarkClassName="sl-brand-wordmark" />
           </a>
 
           <nav className="sl-nav-links" aria-label="Primary navigation">
@@ -80,21 +96,21 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
             <button
               type="button"
               className="sl-nav-link-btn"
-              onClick={() => setPolicyTab('privacy')}
+              onClick={() => openPolicy('privacy')}
             >
               Privacy
             </button>
             <button
               type="button"
               className="sl-nav-link-btn"
-              onClick={() => setPolicyTab('terms')}
+              onClick={() => openPolicy('terms')}
             >
               Terms
             </button>
             <button
               type="button"
               className="sl-nav-link-btn"
-              onClick={() => setPolicyTab('security')}
+              onClick={() => openPolicy('security')}
             >
               Security
             </button>
@@ -109,20 +125,79 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
           </nav>
 
           <div className="sl-nav-actions">
-            <button type="button" className="sl-btn sl-btn-primary" onClick={handleEnter}>
+            <button type="button" className="sl-btn sl-btn-primary sl-nav-cta" onClick={handleEnter}>
               Open Workspace
+            </button>
+            <button
+              type="button"
+              className="sl-mobile-menu-btn"
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="sl-mobile-drawer"
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+              {mobileMenuOpen ? <IconClose size={18} /> : <IconMenu size={18} />}
             </button>
           </div>
         </div>
+
+        {mobileMenuOpen ? (
+          <nav
+            id="sl-mobile-drawer"
+            className="sl-mobile-drawer"
+            aria-label="Mobile navigation"
+          >
+            <a
+              href="#features"
+              className="sl-mobile-link"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              Features
+            </a>
+            <button
+              type="button"
+              className="sl-mobile-link-btn"
+              onClick={() => openPolicy('privacy')}
+            >
+              Privacy
+            </button>
+            <button
+              type="button"
+              className="sl-mobile-link-btn"
+              onClick={() => openPolicy('terms')}
+            >
+              Terms
+            </button>
+            <button
+              type="button"
+              className="sl-mobile-link-btn"
+              onClick={() => openPolicy('security')}
+            >
+              Security
+            </button>
+            <a
+              href="https://github.com/abhijeetbafna/peeksta"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="sl-mobile-link"
+              onClick={() => setMobileMenuOpen(false)}
+            >
+              GitHub
+            </a>
+          </nav>
+        ) : null}
       </header>
 
       <main id="top" role="main">
         <section className="sl-hero">
           <div className="sl-container sl-hero-grid">
             <div>
-              <span className="sl-eyebrow">100% Client-Side Analytics</span>
+              <span className="sl-eyebrow">
+                <IconShield size={13} />
+                <span>100% Client-Side Analytics</span>
+              </span>
               <h1 className="sl-hero-title">
-                Understand your Instagram network without uploading your data.
+                Understand your Instagram audience and DMs without uploading your data.
               </h1>
               <p className="sl-hero-sub">
                 Drop your official Instagram ZIP export into Peeksta to audit follower reciprocity,
@@ -131,10 +206,12 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
 
               <div className="sl-hero-ctas">
                 <button type="button" className="sl-btn sl-btn-primary" onClick={handleDemo}>
-                  Try Interactive Demo
+                  <IconPlay size={16} />
+                  <span>Try Interactive Demo</span>
                 </button>
-                <button type="button" className="sl-btn sl-btn-secondary" onClick={handleEnter}>
-                  Upload Instagram ZIP
+                <button type="button" className="sl-btn sl-btn-outline" onClick={handleEnter}>
+                  <IconUpload size={16} />
+                  <span>Upload Instagram ZIP</span>
                 </button>
               </div>
 
@@ -143,7 +220,7 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
                 <button
                   type="button"
                   className="sl-inline-link-btn"
-                  onClick={() => setPolicyTab('privacy')}
+                  onClick={() => openPolicy('privacy')}
                 >
                   Read our Privacy Policy
                 </button>
@@ -152,43 +229,47 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
             </div>
 
             <div className="sl-mockup" aria-label="Interactive workspace preview">
-              <div className="sl-mockup-bar">
-                <span className="sl-mockup-title">Workspace Preview</span>
-                <div className="sl-mockup-tabs" role="tablist" aria-label="Preview modules">
-                  {[
-                    { id: 'reciprocity', label: 'Audience' },
-                    { id: 'dms', label: 'DMs' },
-                    { id: 'security', label: 'Security' }
-                  ].map((tab) => (
-                    <button
-                      key={tab.id}
-                      type="button"
-                      role="tab"
-                      aria-selected={previewTab === tab.id}
-                      className={`sl-mockup-tab ${previewTab === tab.id ? 'is-active' : ''}`}
-                      onClick={() => setPreviewTab(tab.id)}
-                    >
-                      {tab.label}
-                    </button>
-                  ))}
+              <Tabs value={previewTab} onValueChange={setPreviewTab}>
+                <div className="sl-mockup-bar">
+                  <span className="sl-mockup-title">Workspace Preview</span>
+                  <TabsList className="sl-mockup-tabs" aria-label="Preview modules">
+                    {PREVIEW_TABS.map((tab) => (
+                      <TabsTrigger
+                        key={tab.id}
+                        value={tab.id}
+                        className="sl-mockup-tab"
+                        onClick={() => setPreviewTab(tab.id)}
+                      >
+                        {tab.label}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
                 </div>
-              </div>
-              <div className="sl-mockup-metrics">
-                {activePreview.metrics.map((m) => (
-                  <div key={m.label} className="sl-mockup-metric">
-                    <div className="sl-mockup-metric-val">{m.value}</div>
-                    <div className="sl-mockup-metric-lbl">{m.label}</div>
-                  </div>
-                ))}
-              </div>
-              <div className="sl-mockup-rows">
-                {activePreview.rows.map((r) => (
-                  <div key={r.handle} className="sl-mockup-row">
-                    <span className="sl-mockup-handle">{r.handle}</span>
-                    <span className="sl-mockup-tag">{r.tag}</span>
-                  </div>
-                ))}
-              </div>
+
+                {PREVIEW_TABS.map((tab) => {
+                  const view = PREVIEW_VIEWS[tab.id];
+                  return (
+                    <TabsContent key={tab.id} value={tab.id}>
+                      <div className="sl-mockup-metrics">
+                        {view.metrics.map((m) => (
+                          <div key={m.label} className="sl-mockup-metric">
+                            <div className="sl-mockup-metric-val">{m.value}</div>
+                            <div className="sl-mockup-metric-lbl">{m.label}</div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="sl-mockup-rows">
+                        {view.rows.map((r) => (
+                          <div key={r.handle} className="sl-mockup-row">
+                            <span className="sl-mockup-handle">{r.handle}</span>
+                            <span className={`sl-mockup-tag tone-${r.tone}`}>{r.tag}</span>
+                          </div>
+                        ))}
+                      </div>
+                    </TabsContent>
+                  );
+                })}
+              </Tabs>
             </div>
           </div>
         </section>
@@ -211,7 +292,7 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
             </div>
             <div className="sl-stat-card">
               <div className="sl-stat-num">5</div>
-              <div className="sl-stat-label">Intelligence Modules</div>
+              <div className="sl-stat-label">Local Audit Modules</div>
               <p className="sl-stat-desc">
                 Reciprocity audit, DM chat explorer, Time Machine diffs, engagement hub, and security scorecard.
               </p>
@@ -230,18 +311,27 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
 
             <div className="sl-features-grid">
               <article className="sl-feature-card">
+                <div className="sl-feature-icon">
+                  <IconUsers size={20} />
+                </div>
                 <h3>Reciprocity &amp; Fast Review</h3>
                 <p>
                   Identify non-followers, fans, and mutuals instantly. Step through accounts with keyboard shortcuts and VIP whitelisting.
                 </p>
               </article>
               <article className="sl-feature-card">
+                <div className="sl-feature-icon">
+                  <IconMessage size={20} />
+                </div>
                 <h3>DM Chat Explorer</h3>
                 <p>
-                  Search message threads, inspect media, compare conversations side-by-side, and export recap cards.
+                  Search message threads, inspect shared media, compare conversations side-by-side, and export recap cards.
                 </p>
               </article>
               <article className="sl-feature-card">
+                <div className="sl-feature-icon">
+                  <IconClock size={20} />
+                </div>
                 <h3>Time Machine &amp; Security</h3>
                 <p>
                   Save local IndexedDB snapshots to track unfollows over time and audit your account security posture.
@@ -260,21 +350,23 @@ export default function LandingPage({ onEnter, onEnterApp, onDemo, onLoadDemo })
           </div>
 
           <div className="sl-footer-links">
-            <button type="button" className="sl-footer-link-btn" onClick={() => setPolicyTab('privacy')}>
+            <button type="button" className="sl-footer-link-btn" onClick={() => openPolicy('privacy')}>
               Privacy Policy
             </button>
-            <button type="button" className="sl-footer-link-btn" onClick={() => setPolicyTab('terms')}>
+            <button type="button" className="sl-footer-link-btn" onClick={() => openPolicy('terms')}>
               Terms of Service
             </button>
-            <button type="button" className="sl-footer-link-btn" onClick={() => setPolicyTab('security')}>
+            <button type="button" className="sl-footer-link-btn" onClick={() => openPolicy('security')}>
               Security Policy
             </button>
             <a
               href="https://github.com/abhijeetbafna/peeksta"
               target="_blank"
               rel="noopener noreferrer"
+              className="sl-footer-ext"
             >
-              GitHub
+              <span>GitHub</span>
+              <IconArrowUpRight size={13} />
             </a>
           </div>
         </div>

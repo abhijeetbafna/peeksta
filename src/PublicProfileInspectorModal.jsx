@@ -1,7 +1,14 @@
 import { useState } from 'react';
-import { UserAvatar } from './InstagramChatModal';
 import {
-  IconClose,
+  Modal,
+  ModalHeader,
+  ModalBody,
+  Button,
+  Badge,
+  EmptyState
+} from './components/ui';
+import { UserAvatar } from './components/UserAvatar';
+import {
   IconSearch,
   IconArrowUpRight,
   IconMessage,
@@ -33,386 +40,330 @@ export default function PublicProfileInspectorModal({
   closeFriendsList = [],
   blockedList = [],
   onSelectThread,
-  isDark = true
+  isDark,
+  chatTheme
 }) {
   const [searchHandle, setSearchHandle] = useState(initialUsername || '');
-  const [activeHandle, setActiveHandle] = useState(initialUsername || 'artivap_');
+  const [activeHandle, setActiveHandle] = useState(initialUsername || '');
+  const [prevSyncKey, setPrevSyncKey] = useState(`${isOpen}:${initialUsername}`);
 
-  if (!isOpen) return null;
+  const syncKey = `${isOpen}:${initialUsername}`;
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    if (isOpen) {
+      const next = initialUsername ? String(initialUsername).trim() : '';
+      setSearchHandle(next);
+      setActiveHandle(next);
+    }
+  }
 
-  const palette = {
-    modalBg: isDark ? '#141414' : '#FFFFFF',
-    cardInnerBg: isDark ? '#1F1F1F' : '#F3F4F6',
-    textPrimary: isDark ? '#FFFFFF' : '#111827',
-    textSecondary: isDark ? '#8E8E8E' : '#6B7280',
-    border: isDark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.1)',
-    overlayBg: 'rgba(0, 0, 0, 0.75)'
+  const resolvedChatTheme =
+    chatTheme ?? (isDark === true ? 'dark' : isDark === false ? 'light' : undefined);
+  const darkSurface = resolvedChatTheme === 'dark';
+
+  const currentHandle = getCleanHandle(activeHandle);
+
+  // Cross-reference in local state
+  const matchedThread = currentHandle
+    ? threads.find((t) => {
+        if (!t) return false;
+        const titleClean = getCleanHandle(t.title);
+        const keyClean = getCleanHandle(t.threadKey);
+        return titleClean === currentHandle || keyClean === currentHandle;
+      })
+    : null;
+
+  const getAccountIdentifier = (u) => {
+    if (!u) return '';
+    return typeof u === 'string' ? u : u.username || u.value || u.name || '';
   };
 
-  const currentHandle = getCleanHandle(activeHandle || searchHandle) || 'instagram';
-
-  // Cross reference in local state
-  const matchedThread = threads.find((t) => {
-    if (!t) return false;
-    const titleClean = getCleanHandle(t.title);
-    const keyClean = getCleanHandle(t.threadKey);
-    return titleClean === currentHandle || keyClean === currentHandle;
-  });
-
-  const isFollowing = followingList.some((u) => getCleanHandle(typeof u === 'string' ? u : u.value || u.name) === currentHandle);
-  const isFollower = followersList.some((u) => getCleanHandle(typeof u === 'string' ? u : u.value || u.name) === currentHandle);
-  const isCloseFriend = closeFriendsList.some((u) => getCleanHandle(typeof u === 'string' ? u : u.value || u.name) === currentHandle);
-  const isBlocked = blockedList.some((u) => getCleanHandle(typeof u === 'string' ? u : u.value || u.name) === currentHandle);
+  const isFollowing = Boolean(
+    currentHandle &&
+      followingList.some((u) => getCleanHandle(getAccountIdentifier(u)) === currentHandle)
+  );
+  const isFollower = Boolean(
+    currentHandle &&
+      followersList.some((u) => getCleanHandle(getAccountIdentifier(u)) === currentHandle)
+  );
+  const isCloseFriend = Boolean(
+    currentHandle &&
+      closeFriendsList.some((u) => getCleanHandle(getAccountIdentifier(u)) === currentHandle)
+  );
+  const isBlocked = Boolean(
+    currentHandle &&
+      blockedList.some((u) => getCleanHandle(getAccountIdentifier(u)) === currentHandle)
+  );
 
   const handleSearchSubmit = (e) => {
     if (e) e.preventDefault();
-    if (searchHandle.trim()) {
-      setActiveHandle(searchHandle.trim());
-    }
+    const cleaned = getCleanHandle(searchHandle);
+    setActiveHandle(cleaned || searchHandle.trim());
   };
 
-  const igProfileUrl = `https://www.instagram.com/${currentHandle}/`;
-  const igReelsUrl = `https://www.instagram.com/${currentHandle}/reels/`;
-  const igStoriesUrl = `https://www.instagram.com/stories/${currentHandle}/`;
+  const igProfileUrl = currentHandle ? `https://www.instagram.com/${currentHandle}/` : '';
+  const igReelsUrl = currentHandle ? `https://www.instagram.com/${currentHandle}/reels/` : '';
+  const igStoriesUrl = currentHandle ? `https://www.instagram.com/stories/${currentHandle}/` : '';
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Instagram Profile Inspector"
-      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
-      style={{
-        position: 'fixed',
-        top: 0,
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: palette.overlayBg,
-        zIndex: 'var(--z-modal)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '20px',
-        backdropFilter: 'blur(8px)'
-      }}
-      onClick={onClose}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      maxWidth="560px"
+      chatTheme={resolvedChatTheme}
+      ariaLabel="Instagram Profile Inspector"
     >
-      <div
-        style={{
-          background: palette.modalBg,
-          border: `1px solid ${palette.border}`,
-          borderRadius: '24px',
-          width: '100%',
-          maxWidth: '560px',
-          maxHeight: '90vh',
-          overflowY: 'auto',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.5)',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Modal Header Bar */}
-        <div
-          style={{
-            padding: '18px 24px',
-            borderBottom: `1px solid ${palette.border}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            background: palette.cardInnerBg
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <h3 style={{ fontSize: '17px', fontWeight: 800, color: palette.textPrimary, margin: 0 }}>
-              Instagram Profile Inspector
-            </h3>
-          </div>
-          <button
-            type="button"
-            aria-label="Close profile inspector"
-            onClick={onClose}
-            style={{
-              background: palette.cardInnerBg,
-              border: `1px solid ${palette.border}`,
-              color: palette.textPrimary,
-              borderRadius: '50%',
-              width: '32px',
-              height: '32px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer'
-            }}
-          >
-            <IconClose size={16} />
-          </button>
-        </div>
+      <ModalHeader
+        title="Instagram Profile Inspector"
+        subtitle="Inspect handles against your local export and open public links"
+        icon={<IconSearch size={18} />}
+        onClose={onClose}
+        closeLabel="Close profile inspector"
+      />
 
-        {/* Modal Content Body */}
-        <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          
-          {/* Username Search Form */}
-          <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '10px' }}>
-            <div
-              style={{
-                flex: 1,
-                position: 'relative',
-                display: 'flex',
-                alignItems: 'center'
-              }}
-            >
-              <IconSearch size={16} style={{ position: 'absolute', left: '14px', color: '#E1306C' }} />
-              <input
-                type="text"
-                placeholder="Enter Instagram username (e.g. artivap_ or @username)..."
-                value={searchHandle}
-                onChange={(e) => setSearchHandle(e.target.value)}
-                style={{
-                  width: '100%',
-                  background: palette.cardInnerBg,
-                  border: `1px solid ${palette.border}`,
-                  borderRadius: '14px',
-                  padding: '12px 14px 12px 42px',
-                  color: palette.textPrimary,
-                  fontSize: '13.5px',
-                  fontWeight: 600,
-                  outline: 'none'
-                }}
-              />
-            </div>
-            <button
-              type="submit"
-              style={{
-                background: 'var(--sl-primary)',
-                border: 'none',
-                color: '#FFF',
-                borderRadius: '90px',
-                padding: '0 20px',
-                fontSize: '13px',
-                fontWeight: 700,
-                cursor: 'pointer'
-              }}
-            >
-              Inspect
-            </button>
-          </form>
-
-          {/* Profile Card Summary Box */}
-          <div
-            style={{
-              background: palette.cardInnerBg,
-              border: `1px solid ${palette.border}`,
-              borderRadius: '20px',
-              padding: '24px',
-              textAlign: 'center',
-              position: 'relative',
-              overflow: 'hidden'
-            }}
-          >
-            {/* Top Instagram Gradient Glow */}
-            <div
+      <ModalBody style={{ display: 'flex', flexDirection: 'column', gap: '18px' }}>
+        {/* Username Search Form */}
+        <form onSubmit={handleSearchSubmit} style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
+          <div style={{ flex: 1, position: 'relative', display: 'flex', alignItems: 'center' }}>
+            <span
               style={{
                 position: 'absolute',
-                top: 0,
-                left: 0,
-                right: 0,
-                height: '4px',
-                background: 'var(--sl-primary)'
+                left: '13px',
+                color: 'var(--ink-muted)',
+                display: 'inline-flex',
+                pointerEvents: 'none'
               }}
+            >
+              <IconSearch size={15} />
+            </span>
+            <input
+              type="text"
+              className="pk-input"
+              aria-label="Instagram username to inspect"
+              placeholder="Enter @username to inspect..."
+              value={searchHandle}
+              onChange={(e) => setSearchHandle(e.target.value)}
+              style={{ paddingLeft: '38px', fontFamily: 'var(--font-mono)', fontSize: '13px' }}
             />
+          </div>
+          <Button type="submit" variant="primary" size="md">
+            Inspect
+          </Button>
+        </form>
 
-            {/* Avatar Preview */}
-            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+        {currentHandle ? (
+          <>
+            {/* Profile Card Summary Box */}
+            <div
+              style={{
+                backgroundColor: 'var(--surface-canvas)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--radius-xl)',
+                padding: '24px',
+                textAlign: 'center',
+                position: 'relative',
+                overflow: 'hidden'
+              }}
+            >
               <div
                 style={{
-                  padding: '3px',
-                  borderRadius: '50%',
-                  background: 'var(--sl-primary)'
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: '3px',
+                  backgroundColor: 'var(--brand-primary)'
                 }}
-              >
-                <UserAvatar username={currentHandle} title={currentHandle} size={84} isDark={isDark} />
+              />
+
+              <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '12px' }}>
+                <UserAvatar
+                  username={currentHandle}
+                  title={currentHandle}
+                  size={78}
+                  isDark={darkSurface}
+                />
               </div>
-            </div>
 
-            <h2 style={{ fontSize: '20px', fontWeight: 800, color: palette.textPrimary, margin: '0 0 2px 0' }}>
-              @{currentHandle}
-            </h2>
-            <p style={{ fontSize: '12px', color: palette.textSecondary, margin: '0 0 16px 0' }}>
-              Instagram Public Profile & Activity Inspector
-            </p>
-
-            {/* Relationship Status Badges */}
-            <div style={{ display: 'flex', justifyContent: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '20px' }}>
-              {isFollowing && (
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#10B981', background: 'rgba(16, 185, 129, 0.15)', padding: '4px 10px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <IconUserCheck size={12} /> You Follow
-                </span>
-              )}
-              {isFollower && (
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#3B82F6', background: 'rgba(59, 130, 246, 0.15)', padding: '4px 10px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <IconUsers size={12} /> Follows You
-                </span>
-              )}
-              {isCloseFriend && (
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#F59E0B', background: 'rgba(245, 158, 11, 0.15)', padding: '4px 10px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <IconStar size={12} /> Close Friend
-                </span>
-              )}
-              {isBlocked && (
-                <span style={{ fontSize: '11px', fontWeight: 700, color: '#EF4444', background: 'rgba(239, 68, 68, 0.15)', padding: '4px 10px', borderRadius: '12px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <IconShield size={12} /> Blocked
-                </span>
-              )}
-              {!isFollowing && !isFollower && !isCloseFriend && !isBlocked && (
-                <span style={{ fontSize: '11px', color: palette.textSecondary, background: palette.modalBg, padding: '4px 10px', borderRadius: '12px', border: `1px solid ${palette.border}` }}>
-                  Public Account Inspector
-                </span>
-              )}
-            </div>
-
-            {/* Direct Instagram Links */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '10px' }}>
-              <a
-                href={igProfileUrl}
-                target="_blank"
-                rel="noreferrer"
+              <h2
                 style={{
-                  background: 'var(--sl-primary)',
-                  color: '#FFF',
-                  padding: '10px 14px',
-                  borderRadius: '12px',
-                  fontSize: '12px',
+                  fontFamily: 'var(--font-mono)',
+                  fontSize: '19px',
                   fontWeight: 700,
-                  textDecoration: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px',
-                  boxShadow: '0 4px 12px rgba(225, 48, 108, 0.35)'
+                  color: 'var(--ink-primary)',
+                  margin: '0 0 4px'
                 }}
               >
-                <span>Open Profile</span>
-                <IconArrowUpRight size={14} />
-              </a>
+                @{currentHandle}
+              </h2>
+              <p style={{ fontSize: '12.5px', color: 'var(--ink-secondary)', margin: '0 0 16px' }}>
+                Public Profile & Local Archive Cross-Reference
+              </p>
 
-              <a
-                href={igReelsUrl}
-                target="_blank"
-                rel="noreferrer"
+              {/* Relationship Status Badges */}
+              <div
                 style={{
-                  background: palette.modalBg,
-                  border: `1px solid ${palette.border}`,
-                  color: palette.textPrimary,
-                  padding: '10px 14px',
-                  borderRadius: '12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  textDecoration: 'none',
                   display: 'flex',
-                  alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '6px'
+                  gap: '8px',
+                  flexWrap: 'wrap',
+                  marginBottom: '20px'
                 }}
               >
-                <IconVideo size={14} style={{ color: '#E1306C' }} />
-                <span>Posts & Reels</span>
-              </a>
-
-              <a
-                href={igStoriesUrl}
-                target="_blank"
-                rel="noreferrer"
-                style={{
-                  background: palette.modalBg,
-                  border: `1px solid ${palette.border}`,
-                  color: palette.textPrimary,
-                  padding: '10px 14px',
-                  borderRadius: '12px',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  textDecoration: 'none',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '6px'
-                }}
-              >
-                <IconImage size={14} style={{ color: '#F59E0B' }} />
-                <span>Story Link</span>
-              </a>
-            </div>
-
-          </div>
-
-          {/* Uploaded DM Thread Cross-Reference Card */}
-          {matchedThread ? (
-            <div
-              style={{
-                background: palette.cardInnerBg,
-                border: `1px solid ${palette.border}`,
-                borderRadius: '16px',
-                padding: '18px 20px',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'space-between'
-              }}
-            >
-              <div>
-                <div style={{ fontSize: '13px', fontWeight: 700, color: palette.textPrimary, marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <IconMessage size={16} style={{ color: '#E1306C' }} />
-                  <span>Found Chat History in Uploaded DMs</span>
-                </div>
-                <div style={{ fontSize: '12px', color: palette.textSecondary }}>
-                  <strong>{matchedThread.messageCount}</strong> messages exchanged • Last active {matchedThread.latestDate || 'Recently'}
-                </div>
+                {isFollowing && (
+                  <Badge tone="success" size="sm">
+                    <IconUserCheck size={12} /> You Follow
+                  </Badge>
+                )}
+                {isFollower && (
+                  <Badge tone="info" size="sm">
+                    <IconUsers size={12} /> Follows You
+                  </Badge>
+                )}
+                {isCloseFriend && (
+                  <Badge tone="warning" size="sm">
+                    <IconStar size={12} filled={true} /> Close Friend
+                  </Badge>
+                )}
+                {isBlocked && (
+                  <Badge tone="danger" size="sm">
+                    <IconShield size={12} /> Blocked
+                  </Badge>
+                )}
+                {!isFollowing && !isFollower && !isCloseFriend && !isBlocked && (
+                  <Badge tone="neutral" size="sm">
+                    Not matched in local connection lists
+                  </Badge>
+                )}
               </div>
 
-              {onSelectThread && (
-                <button
-                  onClick={() => {
-                    onSelectThread(matchedThread.threadKey);
-                    onClose();
-                  }}
-                  style={{
-                    background: '#E1306C',
-                    border: 'none',
-                    color: '#FFF',
-                    padding: '8px 14px',
-                    borderRadius: '10px',
-                    fontSize: '12px',
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    boxShadow: '0 2px 8px rgba(225, 48, 108, 0.4)'
-                  }}
+              {/* Direct Instagram Links */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                  gap: '10px'
+                }}
+              >
+                <a
+                  href={igProfileUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pk-btn pk-btn-primary pk-btn-md"
                 >
-                  Open Chat →
-                </button>
-              )}
-            </div>
-          ) : (
-            <div
-              style={{
-                background: palette.cardInnerBg,
-                border: `1px solid ${palette.border}`,
-                borderRadius: '16px',
-                padding: '16px 20px',
-                fontSize: '12px',
-                color: palette.textSecondary,
-                textAlign: 'center'
-              }}
-            >
-              No DM history found for <strong>@{currentHandle}</strong> in uploaded archives. Use "Open Profile" button above to view public profile on Instagram.
-            </div>
-          )}
+                  <span>Open Profile</span>
+                  <IconArrowUpRight size={14} />
+                </a>
 
-          {/* Privacy Note */}
-          <div style={{ fontSize: '11px', color: palette.textSecondary, lineHeight: '1.4', textAlign: 'center', opacity: 0.8 }}>
-            <strong>Privacy Note:</strong> Profile previews and links inspect publicly available handles. Instagram server-side privacy policies enforce authorization controls for private accounts.
-          </div>
+                <a
+                  href={igReelsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pk-btn pk-btn-outline pk-btn-md"
+                >
+                  <IconVideo size={14} />
+                  <span>Posts & Reels</span>
+                </a>
 
+                <a
+                  href={igStoriesUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="pk-btn pk-btn-outline pk-btn-md"
+                >
+                  <IconImage size={14} />
+                  <span>Story Link</span>
+                </a>
+              </div>
+            </div>
+
+            {/* Uploaded DM Thread Cross-Reference Card */}
+            {matchedThread ? (
+              <div
+                style={{
+                  backgroundColor: 'var(--surface-canvas)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-lg)',
+                  padding: '16px 18px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap'
+                }}
+              >
+                <div>
+                  <div
+                    style={{
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      color: 'var(--ink-primary)',
+                      marginBottom: '4px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '6px'
+                    }}
+                  >
+                    <IconMessage size={15} />
+                    <span>Found Chat History in Uploaded DMs</span>
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: 'var(--ink-secondary)' }}>
+                    <strong>{matchedThread.messageCount.toLocaleString()}</strong> messages exchanged • Last active{' '}
+                    {matchedThread.latestDate || 'Recently'}
+                  </div>
+                </div>
+
+                {onSelectThread && (
+                  <Button
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      onSelectThread(matchedThread.threadKey);
+                      if (onClose) onClose();
+                    }}
+                  >
+                    Open Chat
+                    <IconArrowUpRight size={13} />
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div
+                style={{
+                  backgroundColor: 'var(--surface-subtle)',
+                  border: '1px solid var(--border-subtle)',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '14px 18px',
+                  fontSize: '12.5px',
+                  color: 'var(--ink-secondary)',
+                  textAlign: 'center'
+                }}
+              >
+                No DM history found for <strong>@{currentHandle}</strong> in uploaded archives.
+              </div>
+            )}
+          </>
+        ) : (
+          <EmptyState
+            icon={<IconSearch size={20} />}
+            title="Look up any Instagram handle"
+            description="Enter an @username above to check your local follower, close friend, block, and DM history cross-references."
+          />
+        )}
+
+        {/* Privacy Note */}
+        <div
+          style={{
+            fontSize: '11.5px',
+            color: 'var(--ink-muted)',
+            lineHeight: 1.45,
+            textAlign: 'center'
+          }}
+        >
+          <strong>Privacy Note:</strong> Cross-references run 100% locally against your loaded export. Opening
+          Instagram links opens Instagram directly in a new tab.
         </div>
-      </div>
-    </div>
+      </ModalBody>
+    </Modal>
   );
 }
