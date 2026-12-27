@@ -13,7 +13,8 @@ export function MediaVaultView({
   mediaUrls = {},
   setPreviewImage,
   handleToggleAudio,
-  playingAudioId
+  playingAudioId,
+  onJumpToMessage
 }) {
   const messages = thread ? thread.messages || [] : [];
   const photosList = messages.filter((m) => m.photos && m.photos.length > 0);
@@ -59,51 +60,57 @@ export function MediaVaultView({
               (m.photos || []).map((p, pIdx) => {
                 const blobUrl = mediaUrls[p.uri];
                 return (
-                  <button
-                    key={`${m.id}_${pIdx}`}
-                    type="button"
-                    aria-label={`Preview photo from ${m.formattedDate}`}
-                    disabled={!blobUrl}
-                    onClick={() => blobUrl && setPreviewImage(blobUrl)}
-                    style={{
-                      height: '130px',
-                      padding: 0,
-                      borderRadius: 'var(--radius-md)',
-                      overflow: 'hidden',
-                      background: 'var(--chat-elev)',
-                      border: '1px solid var(--chat-border)',
-                      cursor: blobUrl ? 'pointer' : 'default',
-                      position: 'relative',
-                      display: 'block'
-                    }}
-                  >
-                    {blobUrl ? (
-                      <img
-                        src={blobUrl}
-                        alt={`Shared photo from ${m.formattedDate}`}
-                        style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                      />
-                    ) : (
-                      <div
-                        style={{
-                          display: 'flex',
-                          flexDirection: 'column',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          height: '100%',
-                          color: 'var(--chat-muted)',
-                          fontSize: '11px',
-                          padding: '8px',
-                          textAlign: 'center',
-                          gap: '4px'
+                  <div key={`${m.id}_${pIdx}`} className="dm-vault-photo-tile">
+                    <button
+                      type="button"
+                      className="dm-vault-photo-btn"
+                      aria-label={`Preview photo from ${m.formattedDate}`}
+                      disabled={!blobUrl}
+                      onClick={() => blobUrl && setPreviewImage(blobUrl)}
+                    >
+                      {blobUrl ? (
+                        <img
+                          src={blobUrl}
+                          alt={`Shared photo from ${m.formattedDate}`}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                        />
+                      ) : (
+                        <div
+                          style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            height: '100%',
+                            color: 'var(--chat-muted)',
+                            fontSize: '11px',
+                            padding: '8px',
+                            textAlign: 'center',
+                            gap: '4px'
+                          }}
+                        >
+                          <IconImage size={22} style={{ color: 'var(--chat-accent)' }} />
+                          <span>Photo</span>
+                          <span style={{ fontSize: '9.5px', opacity: 0.75 }}>{m.formattedDate}</span>
+                        </div>
+                      )}
+                    </button>
+                    {onJumpToMessage && (
+                      <button
+                        type="button"
+                        className="dm-vault-jump-btn"
+                        aria-label={`Jump to photo message from ${m.formattedDate}`}
+                        title="Jump to this message in chat"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onJumpToMessage(m.id, m.formattedDate);
                         }}
                       >
-                        <IconImage size={22} style={{ color: 'var(--chat-accent)' }} />
-                        <span>Photo</span>
-                        <span style={{ fontSize: '9.5px', opacity: 0.75 }}>{m.formattedDate}</span>
-                      </div>
+                        <span>Jump</span>
+                        <IconArrowUpRight size={10} />
+                      </button>
                     )}
-                  </button>
+                  </div>
                 );
               })
             )}
@@ -147,24 +154,39 @@ export function MediaVaultView({
                 >
                   {m.share?.shareText || m.share?.link || m.content}
                 </div>
-                {m.share?.link && (
-                  <a
-                    href={m.share.link}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{
-                      color: 'var(--chat-link)',
-                      fontSize: '11.5px',
-                      fontWeight: 600,
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '4px'
-                    }}
-                  >
-                    <span>Open on Instagram</span>
-                    <IconArrowUpRight size={12} />
-                  </a>
-                )}
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
+                  {m.share?.link ? (
+                    <a
+                      href={m.share.link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{
+                        color: 'var(--chat-link)',
+                        fontSize: '11.5px',
+                        fontWeight: 600,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '4px'
+                      }}
+                    >
+                      <span>Open on Instagram</span>
+                      <IconArrowUpRight size={12} />
+                    </a>
+                  ) : (
+                    <span />
+                  )}
+                  {onJumpToMessage && (
+                    <button
+                      type="button"
+                      className="dm-jump-link"
+                      aria-label={`Jump to reel message from ${m.formattedDate}`}
+                      onClick={() => onJumpToMessage(m.id, m.formattedDate)}
+                    >
+                      <span>Jump to chat</span>
+                      <IconArrowUpRight size={11} />
+                    </button>
+                  )}
+                </div>
                 <div style={{ fontSize: '10px', color: 'var(--chat-muted)', marginTop: '4px' }}>
                   {m.formattedDate} at {m.formattedTime}
                 </div>
@@ -214,6 +236,17 @@ export function MediaVaultView({
                         {m.formattedDate} at {m.formattedTime} {blobUrl ? '· Ready to play' : ''}
                       </div>
                     </div>
+                    {onJumpToMessage && (
+                      <button
+                        type="button"
+                        className="dm-jump-link"
+                        aria-label={`Jump to voice note from ${m.formattedDate}`}
+                        onClick={() => onJumpToMessage(m.id, m.formattedDate)}
+                      >
+                        <span>Jump</span>
+                        <IconArrowUpRight size={11} />
+                      </button>
+                    )}
                   </div>
                 );
               })

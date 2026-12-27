@@ -22,7 +22,7 @@ export function DMUploadEmptyState({
   const [partnerHandle, setPartnerHandle] = useState('');
   const fileInputRef = useRef(null);
 
-  const normalizedHandle = partnerHandle.trim().replace(/^@+/, '').replace(/\s+/g, '');
+  const normalizedHandle = partnerHandle.trim();
 
   const openFilePicker = () => {
     fileInputRef.current?.click();
@@ -132,13 +132,13 @@ export function DMUploadEmptyState({
             }}
           >
             <IconAtSign size={13} />
-            <span>Partner&apos;s Instagram @handle (optional)</span>
+            <span>Instagram @handles (optional)</span>
           </label>
           <input
             id="dm-import-handle-input"
             type="text"
             className="pk-input"
-            placeholder="e.g. jordan.lee (for exact profile picture)"
+            placeholder="e.g. jordan.lee, alex.m  or  Jordan Lee: @jordan.lee"
             value={partnerHandle}
             onChange={(e) => setPartnerHandle(e.target.value)}
             autoComplete="off"

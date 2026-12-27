@@ -26,7 +26,9 @@ export default function ChatRecapModal({
   activeThread,
   analytics,
   isDark,
-  chatTheme
+  chatTheme,
+  handleOverrides = {},
+  userHandles = {}
 }) {
   const [selectedTheme, setSelectedTheme] = useState('aubergine');
   const [copyStatus, setCopyStatus] = useState('idle'); // 'idle' | 'copied' | 'failed'
@@ -54,6 +56,21 @@ export default function ChatRecapModal({
     uniqueActiveDays,
     maxStreakDays
   } = analytics;
+
+  const resolveHandle = (displayName, isPartner = false) => {
+    const key = String(displayName || '').trim().toLowerCase();
+    if (key && userHandles[key]) return userHandles[key];
+    if (isPartner && activeThread?.threadKey && handleOverrides[activeThread.threadKey]) {
+      return handleOverrides[activeThread.threadKey];
+    }
+    if (displayName && !/\s/.test(String(displayName).trim()) && key !== 'you') {
+      return key;
+    }
+    return '';
+  };
+
+  const meHandle = resolveHandle(meName, false);
+  const partnerHandle = resolveHandle(partnerName, true);
 
   const topEmoji = topEmojisCombined && topEmojisCombined[0] ? topEmojisCombined[0][0] : '-';
   const topWord = topKeywords && topKeywords[0] ? topKeywords[0][0] : 'Chat';
@@ -236,9 +253,18 @@ export default function ChatRecapModal({
     ctx.textAlign = 'center';
     ctx.fillText('Created with Peeksta · 100% Private Client-Side Analyzer', 540, 1720);
 
-    const dataUrl = canvas.toDataURL('image/png');
+  const buildRecapFilename = () => {
+    const slug = String(activeThread.title || 'chat')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || 'chat';
+    const dateStamp = new Date().toISOString().slice(0, 10);
+    return `peeksta-recap-${slug}-${dateStamp}.png`;
+  };
+
+  const dataUrl = canvas.toDataURL('image/png');
     const link = document.createElement('a');
-    link.download = `Peeksta-Recap-${activeThread.title.replace(/\s+/g, '_')}.png`;
+    link.download = buildRecapFilename();
     link.href = dataUrl;
     link.click();
   };
@@ -346,13 +372,15 @@ export default function ChatRecapModal({
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginTop: '2px' }}>
             <div style={{ display: 'flex', alignItems: 'center' }}>
               <UserAvatar
-                username={meName}
+                username={meHandle}
+                title={meName}
                 size={42}
                 isDark={true}
                 style={{ border: '2px solid rgba(255, 255, 255, 0.85)' }}
               />
               <UserAvatar
-                username={partnerName}
+                username={partnerHandle}
+                title={partnerName}
                 size={42}
                 isDark={true}
                 style={{ marginLeft: '-12px', border: '2px solid rgba(255, 255, 255, 0.85)' }}

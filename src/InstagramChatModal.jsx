@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import JSZip from 'jszip';
 import { computeThreadAnalytics, parseMessageThread } from './analyticsParser';
 import { isDmThreadPath, isLikelyDmThreadJson } from './utils/archiveParsers';
+import { buildRichChatHtml } from './utils/chatExport';
 import ChatRecapModal from './ChatRecapModal';
 import CompareChatsModal from './CompareChatsModal';
 import PublicProfileInspectorModal from './PublicProfileInspectorModal';
+import { ManageHandlesModal } from './components/dm/ManageHandlesModal';
 import { DMUploadEmptyState } from './components/dm/DMUploadEmptyState';
 import { ThreadListSidebar } from './components/dm/ThreadListSidebar';
 import { ChatTimeline } from './components/dm/ChatTimeline';
@@ -13,13 +15,6 @@ import './InstagramChatModal.css';
 
 function formatExportDate() {
   return new Date().toLocaleDateString();
-}
-
-function escapeHtml(str) {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
 }
 
 export default function InstagramChatModal({
@@ -37,7 +32,8 @@ export default function InstagramChatModal({
   handleOverrides = {},
   onSaveHandleOverride,
   userHandles = {},
-  onSaveUserHandle
+  onSaveUserHandle,
+  onSaveUserHandles
 }) {
   const [selectedThreadKey, setSelectedThreadKey] = useState(() => {
     if (initialThreadKey && threads.some((t) => t.threadKey === initialThreadKey)) {
@@ -59,6 +55,7 @@ export default function InstagramChatModal({
   const [showRecapModal, setShowRecapModal] = useState(false);
   const [showProfileInspector, setShowProfileInspector] = useState(false);
   const [showCompareModal, setShowCompareModal] = useState(false);
+  const [showHandlesModal, setShowHandlesModal] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(() => Boolean(initialThreadKey));
   const [inspectorHandle, setInspectorHandle] = useState('');
   const [highlightedMsgId, setHighlightedMsgId] = useState(null);
@@ -230,7 +227,7 @@ export default function InstagramChatModal({
   }, []);
 
   const handleExportChat = useCallback(
-    (format = 'html') => {
+    async (format = 'html') => {
       if (!activeThread) return;
       const title = activeThread.title || 'Instagram_Chat';
       const filename = `${title.replace(/[\s/\\?%*:|"<>]+/g, '_')}_chat_archive.${format}`;
@@ -280,71 +277,67 @@ export default function InstagramChatModal({
         return;
       }
 
-      let html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <title>Chat Archive - ${escapeHtml(activeThread.title)}</title>
-  <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: ${format === 'pdf' ? '#FFFFFF' : '#111015'}; color: ${format === 'pdf' ? '#1C1917' : '#F5F3F7'}; margin: 0; padding: 24px; }
-    .header { max-width: 720px; margin: 0 auto 24px auto; padding: 20px 24px; background: ${format === 'pdf' ? '#F7F5F2' : '#18161E'}; border-radius: 12px; border: 1px solid ${format === 'pdf' ? '#E4DFD8' : 'rgba(255,255,255,0.1)'}; }
-    .header h1 { margin: 0 0 6px 0; color: ${format === 'pdf' ? '#4A154B' : '#D8B4FE'}; font-size: 20px; font-weight: 800; }
-    .header p { margin: 4px 0; color: ${format === 'pdf' ? '#57534E' : '#A6A0B0'}; font-size: 13px; }
-    .chat-container { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 10px; }
-    .msg { display: flex; flex-direction: column; max-width: 78%; padding: 10px 14px; border-radius: 14px; font-size: 13px; line-height: 1.45; word-break: break-word; break-inside: avoid; }
-    .owner { align-self: flex-end; background: #4A154B; color: #FFFFFF; border-bottom-right-radius: 4px; }
-    .other { align-self: flex-start; background: ${format === 'pdf' ? '#F3F0EC' : '#23202B'}; color: ${format === 'pdf' ? '#1C1917' : '#F5F3F7'}; border-bottom-left-radius: 4px; }
-    .sender { font-size: 10.5px; font-weight: 700; opacity: 0.85; margin-bottom: 2px; }
-    .time { font-size: 9.5px; opacity: 0.65; margin-top: 4px; text-align: right; }
-    .badge { font-size: 11px; padding: 4px 8px; background: rgba(0,0,0,0.08); border-radius: 6px; margin-top: 4px; }
-    @media print { body { background: #FFFFFF; color: #1C1917; padding: 8px; } }
-  </style>
-</head>
-<body>
-  <div class="header">
-    <h1>Peeksta DM Archive — ${escapeHtml(activeThread.title)}</h1>
-    <p><strong>Participants:</strong> ${escapeHtml((activeThread.participants || []).join(', '))}</p>
-    <p><strong>Total Messages:</strong> ${activeThread.messageCount} | <strong>Exported:</strong> ${escapeHtml(exportDate)}</p>
-  </div>
-  <div class="chat-container">
-`;
-      const titleLower = (activeThread.title || '').toLowerCase().trim();
-      (activeThread.messages || []).forEach((m) => {
-        const sLower = (m.sender || '').toLowerCase().trim();
-        const isMe = mySenderName
-          ? sLower === mySenderName.toLowerCase().trim()
-          : sLower !== titleLower && !titleLower.includes(sLower);
-        html += `    <div class="msg ${isMe ? 'owner' : 'other'}">
-      <div class="sender">${escapeHtml(m.sender)}</div>
-      <div>${escapeHtml(m.content)}</div>
-      ${m.photos?.length ? `<div class="badge">[Photo] ${m.photos.length} image(s)</div>` : ''}
-      ${m.videos?.length ? `<div class="badge">[Video] ${m.videos.length} video(s)</div>` : ''}
-      ${m.audioFiles?.length ? `<div class="badge">[Voice Note] ${m.audioFiles.length} file(s)</div>` : ''}
-      ${m.share?.link ? `<div class="badge">[Link] <a href="${escapeHtml(m.share.link)}" target="_blank" rel="noopener noreferrer" style="color:inherit;">View Shared Instagram Reel</a></div>` : ''}
-      <div class="time">${escapeHtml(m.formattedDate)} ${escapeHtml(m.formattedTime)}</div>
-    </div>\n`;
-      });
-      html += '  </div>\n</body>\n</html>';
-
       if (format === 'pdf') {
-        const printWin = window.open('', '_blank', 'width=900,height=720');
+        const printWin = window.open('', '_blank', 'width=960,height=780');
         if (!printWin) {
-          showStatus('Popup blocked. Allow popups to print or save this chat as PDF.', 'warning');
+          showStatus('Popup blocked. Allow popups to save this chat as PDF.', 'warning');
           return;
         }
+        showStatus('Preparing PDF with images, avatars, emojis, and links...', 'info');
+        const html = await buildRichChatHtml({
+          activeThread,
+          mySenderName,
+          theme,
+          mediaUrls,
+          zipFileRef,
+          handleOverrides,
+          userHandles,
+          isPdf: true
+        });
         printWin.document.open();
         printWin.document.write(html);
         printWin.document.close();
-        printWin.focus();
-        setTimeout(() => {
+
+        const triggerPrint = () => {
+          printWin.focus();
           try {
             printWin.print();
           } catch {
             // User can print manually from the opened tab
           }
-        }, 250);
+        };
+
+        const imgs = Array.from(printWin.document.images || []);
+        if (imgs.length === 0) {
+          setTimeout(triggerPrint, 250);
+        } else {
+          let remaining = imgs.length;
+          const done = () => {
+            remaining -= 1;
+            if (remaining <= 0) setTimeout(triggerPrint, 200);
+          };
+          imgs.forEach((img) => {
+            if (img.complete) done();
+            else {
+              img.addEventListener('load', done, { once: true });
+              img.addEventListener('error', done, { once: true });
+            }
+          });
+          setTimeout(triggerPrint, 3000);
+        }
         return;
       }
+
+      const html = await buildRichChatHtml({
+        activeThread,
+        mySenderName,
+        theme,
+        mediaUrls,
+        zipFileRef,
+        handleOverrides,
+        userHandles,
+        isPdf: false
+      });
 
       const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
       const url = URL.createObjectURL(blob);
@@ -354,7 +347,7 @@ export default function InstagramChatModal({
       a.click();
       URL.revokeObjectURL(url);
     },
-    [activeThread, mySenderName, showStatus]
+    [activeThread, handleOverrides, mediaUrls, mySenderName, showStatus, theme, userHandles, zipFileRef]
   );
 
   const processDMFile = useCallback(
@@ -660,6 +653,7 @@ export default function InstagramChatModal({
             onSaveHandleOverride={onSaveHandleOverride}
             userHandles={userHandles}
             onSaveUserHandle={onSaveUserHandle}
+            onOpenHandlesModal={() => setShowHandlesModal(true)}
             onClose={onClose}
             onNotify={showStatus}
             isInline={isInline}
@@ -740,6 +734,8 @@ export default function InstagramChatModal({
         activeThread={activeThread}
         analytics={recapAnalytics}
         chatTheme={theme}
+        handleOverrides={handleOverrides}
+        userHandles={userHandles}
       />
 
       <CompareChatsModal
@@ -747,6 +743,16 @@ export default function InstagramChatModal({
         onClose={() => setShowCompareModal(false)}
         threads={threads}
         isDark={isDark}
+        chatTheme={theme}
+      />
+
+      <ManageHandlesModal
+        isOpen={showHandlesModal}
+        onClose={() => setShowHandlesModal(false)}
+        threads={threads}
+        activeThread={activeThread}
+        userHandles={userHandles}
+        onSaveUserHandles={onSaveUserHandles}
         chatTheme={theme}
       />
 
@@ -759,6 +765,8 @@ export default function InstagramChatModal({
         followersList={followersList}
         closeFriendsList={closeFriendsList}
         blockedList={blockedList}
+        handleOverrides={handleOverrides}
+        userHandles={userHandles}
         isDark={isDark}
         chatTheme={theme}
         onSelectThread={(threadKey) => {
