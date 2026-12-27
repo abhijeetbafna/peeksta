@@ -275,6 +275,9 @@ describe('DM Studio Integration (Inline Mode & Feature Views)', () => {
     expect(within(timeline).getByText(/Shared Instagram Reels & Posts \(1\)/i)).toBeInTheDocument();
     expect(within(timeline).getByText(/Voice Notes Playlist \(1 messages\)/i)).toBeInTheDocument();
     expect(within(timeline).getByText(/Voice Message from Alex Perez/i)).toBeInTheDocument();
+    expect(within(timeline).getByRole('button', { name: /Jump to photo message/i })).toBeInTheDocument();
+    expect(within(timeline).getByRole('button', { name: /Jump to reel message/i })).toBeInTheDocument();
+    expect(within(timeline).getByRole('button', { name: /Jump to voice note/i })).toBeInTheDocument();
   });
 
   it('switches to Analytics tab and renders ThreadAnalyticsView metrics and charts', () => {
@@ -289,7 +292,7 @@ describe('DM Studio Integration (Inline Mode & Feature Views)', () => {
 
     expect(within(timeline).getByRole('heading', { name: /Conversation Insights/i })).toBeInTheDocument();
     expect(within(timeline).getByText(/Day Streak/i)).toBeInTheDocument();
-    expect(within(timeline).getByText(/Active Days/i)).toBeInTheDocument();
+    expect(within(timeline).getByText(/^Active Days$/i)).toBeInTheDocument();
     expect(within(timeline).getByText(/Message Volume & Length Analysis/i)).toBeInTheDocument();
     expect(within(timeline).getByText(/Peak Hours Heatmap/i)).toBeInTheDocument();
     expect(within(timeline).getByText(/Double Texting Frequency/i)).toBeInTheDocument();
@@ -300,6 +303,9 @@ describe('DM Studio Integration (Inline Mode & Feature Views)', () => {
     expect(within(timeline).getByText(/Content Mix/i)).toBeInTheDocument();
     expect(within(timeline).getByText(/Message Length Distribution/i)).toBeInTheDocument();
     expect(within(timeline).getByText(/Top Shared Domains/i)).toBeInTheDocument();
+    expect(within(timeline).getByText(/Weekly Rhythm & Consistency/i)).toBeInTheDocument();
+    expect(within(timeline).getByText(/Momentum & Longest Wait/i)).toBeInTheDocument();
+    expect(within(timeline).getByText(/Energy & Shared Hashtags/i)).toBeInTheDocument();
   });
 
   it('toggles DM conversations left pane visibility and persists preference', () => {
@@ -371,5 +377,55 @@ describe('DM Studio Integration (Inline Mode & Feature Views)', () => {
     expect(within(dialog).getByLabelText(/Instagram username to inspect/i)).toHaveValue('Alex Perez');
     fireEvent.keyDown(dialog, { key: 'Escape', code: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens ManageHandlesModal to assign handles for multiple participants and strips trailing (edited) into a chip', () => {
+    const onSaveUserHandles = vi.fn();
+    render(
+      <InstagramChatModal
+        isOpen={true}
+        isInline={true}
+        threads={[
+          {
+            threadKey: 'edit_thread',
+            title: 'Alex Perez',
+            participants: ['Alex Perez', 'You'],
+            messageCount: 1,
+            messages: [
+              {
+                id: 'e1',
+                sender: 'You',
+                timestamp: 1700000000000,
+                formattedDate: 'Oct 1, 2026',
+                formattedTime: '11:52 AM',
+                content: 'overall cute feeling (edited)'
+              }
+            ]
+          }
+        ]}
+        onSaveUserHandles={onSaveUserHandles}
+      />
+    );
+
+    const timeline = screen.getByRole('region', { name: /Conversation with Alex Perez/i });
+    expect(within(timeline).getByText('overall cute feeling')).toBeInTheDocument();
+    expect(within(timeline).queryByText(/\(edited\)/i)).not.toBeInTheDocument();
+    expect(within(timeline).getByText('Edited')).toBeInTheDocument();
+
+    fireEvent.click(within(timeline).getByRole('button', { name: /Set @handles/i }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/Manage Instagram @handles/i)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText(/Instagram handle for Alex Perez/i), {
+      target: { value: '@alex.perez' }
+    });
+    fireEvent.change(within(dialog).getByLabelText(/Instagram handle for You/i), {
+      target: { value: 'my.handle' }
+    });
+    fireEvent.click(within(dialog).getByRole('button', { name: /Save Handles/i }));
+
+    expect(onSaveUserHandles).toHaveBeenCalledWith({
+      'alex perez': 'alex.perez',
+      you: 'my.handle'
+    });
   });
 });

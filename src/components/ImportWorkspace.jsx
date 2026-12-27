@@ -28,7 +28,7 @@ export function ImportWorkspace({
   const followersInputRef = useRef(null);
   const messagesInputRef = useRef(null);
 
-  const normalizedHandle = partnerHandle.trim().replace(/^@+/, '').replace(/\s+/g, '');
+  const normalizedHandle = partnerHandle.trim();
 
   const handleFilesSelected = async (files, redirectToDms = false) => {
     const fileList = Array.from(files || []);
@@ -90,24 +90,24 @@ export function ImportWorkspace({
           </div>
         ) : null}
 
-        {/* Optional Instagram @handle input for accurate avatar lookups */}
+        {/* Optional Instagram @handles input (supports multiple separated by commas) */}
         <div className="pk-handle-field">
           <label htmlFor="pk-import-handle-input" className="pk-handle-label">
             <IconAtSign size={13} />
-            <span>Instagram @handle (optional)</span>
+            <span>Instagram @handles (optional)</span>
           </label>
           <input
             id="pk-import-handle-input"
             type="text"
             className="pk-input pk-handle-input"
-            placeholder="e.g. jordan.lee (used to fetch the exact profile photo)"
+            placeholder="e.g. jordan.lee, alex.m  or  Jordan Lee: @jordan.lee, Alex: @alex.m"
             value={partnerHandle}
             onChange={(e) => setPartnerHandle(e.target.value)}
             autoComplete="off"
             spellCheck={false}
           />
           <p className="pk-handle-hint">
-            DM exports often store only display names. Providing the exact @handle prevents mismatched avatars.
+            Separate multiple handles with commas or semicolons. Use <code>Display Name: @handle</code> to map exact names.
           </p>
         </div>
 

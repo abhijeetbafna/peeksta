@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Modal,
   ModalHeader,
@@ -39,21 +39,36 @@ export default function PublicProfileInspectorModal({
   followersList = [],
   closeFriendsList = [],
   blockedList = [],
+  handleOverrides = {},
+  userHandles = {},
   onSelectThread,
   isDark,
   chatTheme
 }) {
-  const [searchHandle, setSearchHandle] = useState(initialUsername || '');
-  const [activeHandle, setActiveHandle] = useState(initialUsername || '');
+  const resolveInputHandle = (raw) => {
+    const str = raw ? String(raw).trim() : '';
+    if (!str) return '';
+    const lower = str.toLowerCase();
+    if (userHandles[lower]) return userHandles[lower];
+    const matched = threads.find((t) => t && String(t.title || '').trim().toLowerCase() === lower);
+    if (matched && handleOverrides[matched.threadKey]) return handleOverrides[matched.threadKey];
+    return str;
+  };
+
+  const [searchHandle, setSearchHandle] = useState(() => resolveInputHandle(initialUsername));
+  const [activeHandle, setActiveHandle] = useState(() => resolveInputHandle(initialUsername));
   const [prevSyncKey, setPrevSyncKey] = useState(`${isOpen}:${initialUsername}`);
+  const [profileMeta, setProfileMeta] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
 
   const syncKey = `${isOpen}:${initialUsername}`;
   if (syncKey !== prevSyncKey) {
     setPrevSyncKey(syncKey);
     if (isOpen) {
-      const next = initialUsername ? String(initialUsername).trim() : '';
+      const next = resolveInputHandle(initialUsername);
       setSearchHandle(next);
       setActiveHandle(next);
+      setProfileMeta(null);
     }
   }
 
@@ -62,6 +77,26 @@ export default function PublicProfileInspectorModal({
   const darkSurface = resolvedChatTheme === 'dark';
 
   const currentHandle = getCleanHandle(activeHandle);
+
+  useEffect(() => {
+    if (!isOpen || !currentHandle) return;
+    let cancelled = false;
+    setProfileLoading(true);
+    fetch(`/api/profile?username=${encodeURIComponent(currentHandle)}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled) setProfileMeta(data);
+      })
+      .catch(() => {
+        if (!cancelled) setProfileMeta(null);
+      })
+      .finally(() => {
+        if (!cancelled) setProfileLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, currentHandle]);
 
   // Cross-reference in local state
   const matchedThread = currentHandle
@@ -196,9 +231,65 @@ export default function PublicProfileInspectorModal({
               >
                 @{currentHandle}
               </h2>
-              <p style={{ fontSize: '12.5px', color: 'var(--ink-secondary)', margin: '0 0 16px' }}>
-                Public Profile & Local Archive Cross-Reference
+              {profileMeta?.displayName && (
+                <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--ink-primary)', marginBottom: '4px' }}>
+                  {profileMeta.displayName}
+                </div>
+              )}
+              <p style={{ fontSize: '12.5px', color: 'var(--ink-secondary)', margin: '0 0 12px' }}>
+                {profileLoading
+                  ? 'Fetching public profile details...'
+                  : 'Public Profile & Local Archive Cross-Reference'}
               </p>
+
+              {(profileMeta?.followers || profileMeta?.following || profileMeta?.posts) && (
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'center',
+                    gap: '18px',
+                    marginBottom: '12px',
+                    flexWrap: 'wrap'
+                  }}
+                >
+                  {profileMeta.posts && (
+                    <div style={{ textAlign: 'center' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--ink-primary)' }}>{profileMeta.posts}</div>
+                      <div style={{ fontSize: '10.5px', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>Posts</div>
+                    </div>
+                  )}
+                  {profileMeta.followers && (
+                    <div style={{ textAlign: 'center' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--ink-primary)' }}>{profileMeta.followers}</div>
+                      <div style={{ fontSize: '10.5px', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>Followers</div>
+                    </div>
+                  )}
+                  {profileMeta.following && (
+                    <div style={{ textAlign: 'center' }}>
+                      <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--ink-primary)' }}>{profileMeta.following}</div>
+                      <div style={{ fontSize: '10.5px', color: 'var(--ink-muted)', textTransform: 'uppercase' }}>Following</div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {profileMeta?.bio && (
+                <div
+                  style={{
+                    fontSize: '12px',
+                    color: 'var(--ink-secondary)',
+                    background: 'var(--surface-elevated)',
+                    border: '1px solid var(--border-subtle)',
+                    borderRadius: 'var(--radius-md)',
+                    padding: '8px 12px',
+                    marginBottom: '14px',
+                    lineHeight: 1.45,
+                    whiteSpace: 'pre-wrap'
+                  }}
+                >
+                  {profileMeta.bio}
+                </div>
+              )}
 
               {/* Relationship Status Badges */}
               <div

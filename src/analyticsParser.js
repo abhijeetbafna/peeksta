@@ -743,6 +743,88 @@ export function computeThreadAnalytics(thread, currentUserName = '') {
     .sort((a, b) => b[1] - a[1])
     .slice(0, 6);
 
+  // Additional deeper metrics: Active Ratio, Weekday vs Weekend, Momentum, Longest Wait, Hashtags, Energy
+  const activeDayRatioPct = chatSpanDays > 0
+    ? Math.min(100, Math.round((sortedDates.length / chatSpanDays) * 100))
+    : 0;
+
+  const weekdayCount = (dayCounts[1] || 0) + (dayCounts[2] || 0) + (dayCounts[3] || 0) + (dayCounts[4] || 0) + (dayCounts[5] || 0);
+  const weekendCount = (dayCounts[0] || 0) + (dayCounts[6] || 0);
+  const totalDayMsgs = Math.max(1, weekdayCount + weekendCount);
+  const weekdayPct = Math.round((weekdayCount / totalDayMsgs) * 100);
+  const weekendPct = 100 - weekdayPct;
+
+  const midpointTs = firstTs && lastTs && lastTs > firstTs ? (firstTs + lastTs) / 2 : 0;
+  let firstHalfCount = 0;
+  let secondHalfCount = 0;
+  let editedCount = 0;
+  let exclamationMe = 0;
+  let exclamationPartner = 0;
+  let linksMe = 0;
+  let linksPartner = 0;
+  const hashtagMap = new Map();
+  const hashtagRegex = /#([a-zA-Z0-9_]+)/g;
+
+  for (const msg of messages) {
+    const isMe = msg && msg.sender ? (msg.sender === meName || (currentUserName && msg.sender.toLowerCase() === currentUserName.toLowerCase())) : false;
+    if (midpointTs && msg.timestamp > 0) {
+      if (msg.timestamp <= midpointTs) firstHalfCount++;
+      else secondHalfCount++;
+    }
+    if (msg.isEdited || (msg.edits && msg.edits.length > 0) || /\s*\(edited\)\s*$/i.test(msg.content || '')) editedCount++;
+    const content = msg.content || '';
+    if (content.includes('!')) {
+      if (isMe) exclamationMe++;
+      else exclamationPartner++;
+    }
+    const hasLink = Boolean(msg.share?.link || /https?:\/\//i.test(content));
+    if (hasLink) {
+      if (isMe) linksMe++;
+      else linksPartner++;
+    }
+    const tagSource = `${content} ${msg.share?.shareText || ''}`;
+    let m;
+    while ((m = hashtagRegex.exec(tagSource)) !== null) {
+      const tag = m[1].toLowerCase();
+      if (tag.length >= 2) hashtagMap.set(tag, (hashtagMap.get(tag) || 0) + 1);
+    }
+  }
+
+  const momentumDeltaPct = firstHalfCount > 0
+    ? Math.round(((secondHalfCount - firstHalfCount) / firstHalfCount) * 100)
+    : 0;
+  const maxResponseSecMe = meResponseTimes.length > 0 ? Math.max(...meResponseTimes) : 0;
+  const maxResponseSecPartner = partnerResponseTimes.length > 0 ? Math.max(...partnerResponseTimes) : 0;
+  const topHashtags = Array.from(hashtagMap.entries())
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 8);
+
+  // Vocabulary richness, longest message, emoji totals
+  const uniqueWordsCount = wordCounts.size;
+  const totalWordTokens = Array.from(wordCounts.values()).reduce((s, c) => s + c, 0);
+  const lexicalRichnessPct = totalWordTokens > 0
+    ? Math.round((uniqueWordsCount / totalWordTokens) * 100)
+    : 0;
+
+  let longestMsg = null;
+  for (const msg of messages) {
+    const text = String(msg.content || '').trim();
+    if (!text) continue;
+    const wc = text.split(/\s+/).filter(Boolean).length;
+    if (!longestMsg || wc > longestMsg.wordCount) {
+      longestMsg = {
+        id: msg.id,
+        sender: msg.sender || 'Unknown',
+        content: text,
+        wordCount: wc,
+        formattedDate: msg.formattedDate || ''
+      };
+    }
+  }
+
+  const emojiTotalMe = Array.from(emojiCountsMe.values()).reduce((s, c) => s + c, 0);
+  const emojiTotalPartner = Array.from(emojiCountsPartner.values()).reduce((s, c) => s + c, 0);
+
   // Dynamic Personality Badges
   const badges = [];
   const lateNightTotal = lateNightCountMe + lateNightCountPartner;
@@ -793,6 +875,27 @@ export function computeThreadAnalytics(thread, currentUserName = '') {
     lengthBuckets,
     contentMix,
     topDomains,
+    activeDayRatioPct,
+    weekdayCount,
+    weekendCount,
+    weekdayPct,
+    weekendPct,
+    firstHalfCount,
+    secondHalfCount,
+    momentumDeltaPct,
+    maxResponseTimeMe: formatSec(maxResponseSecMe),
+    maxResponseTimePartner: formatSec(maxResponseSecPartner),
+    topHashtags,
+    exclamationMe,
+    exclamationPartner,
+    editedCount,
+    linksMe,
+    linksPartner,
+    uniqueWordsCount,
+    lexicalRichnessPct,
+    longestMsg,
+    emojiTotalMe,
+    emojiTotalPartner,
     hourlyCounts,
     peakHourStr,
     dayCounts,

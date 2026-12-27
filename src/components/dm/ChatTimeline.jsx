@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { computeThreadAnalytics, isReelMessage } from '../../analyticsParser';
 import {
   IconArrowLeft,
@@ -65,9 +65,8 @@ export function ChatTimeline({
   dmSidebarCollapsed = false,
   onToggleDmSidebar,
   handleOverrides = {},
-  onSaveHandleOverride,
   userHandles = {},
-  onSaveUserHandle,
+  onOpenHandlesModal,
   onClose,
   onNotify,
   isInline = false,
@@ -83,8 +82,6 @@ export function ChatTimeline({
   chatMessagesEndRef
 }) {
   const isDark = theme === 'dark';
-  const [editingHandle, setEditingHandle] = useState(false);
-  const [draftHandle, setDraftHandle] = useState('');
 
   const messagesToDisplay = useMemo(() => {
     if (!activeThread) return [];
@@ -225,54 +222,24 @@ export function ChatTimeline({
                 <span>Inspect Profile</span>
               </button>
 
-              {onSaveHandleOverride && (
-                editingHandle ? (
-                  <form
-                    className="dm-handle-inline-form"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      onSaveHandleOverride(activeThread.threadKey, draftHandle);
-                      if (onSaveUserHandle) {
-                        const partnerSender = activeSenders.find((s) => s !== mySenderName) || activeThread.title;
-                        onSaveUserHandle(partnerSender, draftHandle);
-                      }
-                      setEditingHandle(false);
-                    }}
-                  >
-                    <input
-                      type="text"
-                      className="dm-handle-inline-input"
-                      aria-label="Exact Instagram @handle"
-                      placeholder="@username"
-                      value={draftHandle}
-                      onChange={(e) => setDraftHandle(e.target.value)}
-                      autoFocus
-                    />
-                    <button type="submit" className="dm-inspect-btn">
-                      Save
-                    </button>
-                    <button
-                      type="button"
-                      className="dm-handle-chip"
-                      onClick={() => setEditingHandle(false)}
-                    >
-                      Cancel
-                    </button>
-                  </form>
-                ) : (
-                  <button
-                    type="button"
-                    className="dm-handle-chip"
-                    onClick={() => {
-                      setDraftHandle(resolvedHandle);
-                      setEditingHandle(true);
-                    }}
-                    title="Set exact Instagram @handle for accurate profile picture"
-                  >
-                    <IconAtSign size={10} />
-                    <span>{resolvedHandle ? `@${resolvedHandle}` : 'Set @handle'}</span>
-                  </button>
-                )
+              {onOpenHandlesModal && (
+                <button
+                  type="button"
+                  className="dm-handle-chip"
+                  onClick={onOpenHandlesModal}
+                  title="Assign Instagram @handles for participants so exact profile pictures load"
+                >
+                  <IconAtSign size={10} />
+                  <span>
+                    {(() => {
+                      const mappedCount = activeSenders.filter(
+                        (s) => userHandles[String(s || '').trim().toLowerCase()]
+                      ).length;
+                      if (mappedCount > 0) return `@handles (${mappedCount})`;
+                      return resolvedHandle ? `@${resolvedHandle}` : 'Set @handles';
+                    })()}
+                  </span>
+                </button>
               )}
             </div>
             <div className="dm-header-participants">
@@ -563,6 +530,7 @@ export function ChatTimeline({
             setPreviewImage={setPreviewImage}
             handleToggleAudio={handleToggleAudio}
             playingAudioId={playingAudioId}
+            onJumpToMessage={onJumpToMessage}
           />
         ) : filterType === 'analytics' ? (
           <ThreadAnalyticsView
@@ -609,21 +577,27 @@ export function ChatTimeline({
             const hasVideos = Boolean(msg.videos && msg.videos.length > 0);
             const hasAudio = Boolean(msg.audioFiles && msg.audioFiles.length > 0);
 
+            const hasTrailingEdited = /\s*\(edited\)\s*$/i.test(msg.content || '');
             const isEditedMsg = Boolean(
               msg.isEdited ||
+                hasTrailingEdited ||
                 (msg.edits && msg.edits.length > 0) ||
                 (msg.content &&
                   (msg.content.toLowerCase().includes('meta summaris') ||
                     msg.content.toLowerCase().includes('meta summarise')))
             );
 
-            const editDraftsList =
-              msg.edits && msg.edits.length > 0 ? msg.edits : ['Meta summaris'];
+            const hasEditDrafts = Array.isArray(msg.edits) && msg.edits.length > 0;
+            const editDraftsList = hasEditDrafts
+              ? msg.edits
+              : msg.content && msg.content.toLowerCase().includes('meta summaris')
+              ? ['Meta summaris']
+              : [];
 
             const isExpandedEdit =
               expandedEditsMap[msg.id] !== undefined ? Boolean(expandedEditsMap[msg.id]) : true;
 
-            let mainContentText = msg.content || '';
+            let mainContentText = (msg.content || '').replace(/\s*\(edited\)\s*$/i, '').trimEnd();
             if (mainContentText.trim().toLowerCase() === 'meta summaris') {
               mainContentText = 'Meta summarise';
             }
@@ -651,7 +625,7 @@ export function ChatTimeline({
                   )}
 
                   <div className={`dm-msg-stack ${isOwner ? 'dm-msg-stack--owner' : 'dm-msg-stack--other'}`}>
-                    {isEditedMsg && (
+                    {editDraftsList.length > 0 && (
                       <button
                         type="button"
                         className="dm-edit-toggle-btn"
@@ -661,7 +635,7 @@ export function ChatTimeline({
                       </button>
                     )}
 
-                    {isEditedMsg && isExpandedEdit && (
+                    {editDraftsList.length > 0 && isExpandedEdit && (
                       <div className="dm-edit-drafts">
                         {editDraftsList.map((draftText, dIdx) => (
                           <div key={dIdx} className="dm-edit-draft-bubble">
@@ -836,7 +810,25 @@ export function ChatTimeline({
                       </div>
                     )}
 
-                    <span className="dm-msg-time">{msg.formattedTime}</span>
+                    <div className="dm-msg-meta-row">
+                      {isEditedMsg && (
+                        <span className="dm-edited-chip" title="This message was edited">
+                          Edited
+                        </span>
+                      )}
+                      <span className="dm-msg-time">{msg.formattedTime}</span>
+                      {(filterType !== 'all' || chatSearchQuery.trim()) && onJumpToMessage && (
+                        <button
+                          type="button"
+                          className="dm-jump-link"
+                          aria-label={`Jump to message from ${msg.formattedDate || msg.formattedTime}`}
+                          onClick={() => onJumpToMessage(msg.id, msg.formattedDate)}
+                        >
+                          <span>Jump to chat</span>
+                          <IconArrowUpRight size={10} />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>

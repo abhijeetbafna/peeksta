@@ -68,16 +68,23 @@ export function ThreadAnalyticsView({
       const dataUrl = await toPng(exportRef.current, {
         pixelRatio: 2,
         backgroundColor: isDark ? '#111015' : '#F7F5F2',
+        skipFonts: true,
+        cacheBust: false,
         filter: (node) => !(node.dataset && node.dataset.exportIgnore === 'true')
       });
+      const slug = String(thread?.title || 'chat')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '') || 'chat';
+      const dateStamp = new Date().toISOString().slice(0, 10);
       const a = document.createElement('a');
-      const safeTitle = (thread?.title || 'chat').replace(/[\s/\\?%*:|"<>]+/g, '_');
       a.href = dataUrl;
-      a.download = `${safeTitle}_peeksta_insights.png`;
+      a.download = `peeksta-insights-${slug}-${dateStamp}.png`;
       a.click();
+      onNotify?.(`Saved peeksta-insights-${slug}-${dateStamp}.png`, 'info');
     } catch (err) {
       console.error('PNG export failed', err);
-      onNotify?.('Could not generate the insights PNG. Please try again.', 'error');
+      onNotify?.('Could not generate the insights PNG. Try exporting PDF or Story Recap instead.', 'error');
     } finally {
       setIsExporting(false);
     }
@@ -156,6 +163,29 @@ export function ThreadAnalyticsView({
     lengthBuckets = [],
     contentMix = null,
     topDomains = [],
+    activeDayRatioPct = 0,
+    weekdayCount = 0,
+    weekendCount = 0,
+    weekdayPct = 0,
+    weekendPct = 0,
+    firstHalfCount = 0,
+    secondHalfCount = 0,
+    momentumDeltaPct = 0,
+    maxResponseTimeMe = 'N/A',
+    maxResponseTimePartner = 'N/A',
+    topHashtags = [],
+    exclamationMe = 0,
+    exclamationPartner = 0,
+    editedCount = 0,
+    linksMe = 0,
+    linksPartner = 0,
+    uniqueWordsCount = 0,
+    lexicalRichnessPct = 0,
+    longestMsg = null,
+    topReactionsMe = [],
+    topReactionsPartner = [],
+    emojiTotalMe = 0,
+    emojiTotalPartner = 0,
     questionsMe = 0,
     questionsPartner = 0,
     badges = [],
@@ -940,6 +970,190 @@ export function ThreadAnalyticsView({
               No external links or domains shared in this chat.
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Row 10: Weekly Rhythm, Conversation Momentum & Longest Wait, Expression & Hashtags */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '14px' }}>
+        <div className="dm-card">
+          <h4 className="dm-card-title">
+            <IconCalendar size={15} style={{ color: 'var(--chat-accent)' }} />
+            <span>Weekly Rhythm &amp; Consistency</span>
+          </h4>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '6px' }}>
+            <span style={{ color: 'var(--chat-muted)' }}>
+              Weekdays <strong style={{ color: 'var(--chat-ink)' }}>{weekdayPct}%</strong> ({weekdayCount.toLocaleString()})
+            </span>
+            <span style={{ color: 'var(--chat-muted)' }}>
+              Weekends <strong style={{ color: 'var(--chat-accent)' }}>{weekendPct}%</strong> ({weekendCount.toLocaleString()})
+            </span>
+          </div>
+          <div style={{ display: 'flex', height: '10px', borderRadius: '99px', overflow: 'hidden', background: 'var(--chat-chart-track)', marginBottom: '12px' }}>
+            <div style={{ width: `${weekdayPct}%`, background: 'var(--chat-muted)' }} />
+            <div style={{ width: `${weekendPct}%`, background: 'var(--chat-chart-bar)' }} />
+          </div>
+          <div className="dm-sub-panel" style={{ padding: '9px 12px', display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+            <span style={{ color: 'var(--chat-muted)' }}>Active Days Ratio</span>
+            <strong style={{ color: 'var(--chat-accent)' }}>{activeDayRatioPct}% of span</strong>
+          </div>
+        </div>
+
+        <div className="dm-card">
+          <h4 className="dm-card-title">
+            <IconTrendingUp size={15} style={{ color: 'var(--chat-accent)' }} />
+            <span>Momentum &amp; Longest Wait</span>
+          </h4>
+          <div className="dm-sub-panel" style={{ padding: '9px 12px', marginBottom: '8px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+              <span style={{ color: 'var(--chat-muted)' }}>1st vs 2nd Half</span>
+              <strong style={{ color: momentumDeltaPct >= 0 ? 'var(--chat-accent)' : 'var(--chat-ink)' }}>
+                {momentumDeltaPct > 0 ? `+${momentumDeltaPct}%` : `${momentumDeltaPct}%`}
+              </strong>
+            </div>
+            <div style={{ fontSize: '11px', color: 'var(--chat-muted)', marginTop: '3px' }}>
+              {firstHalfCount.toLocaleString()} early msgs → {secondHalfCount.toLocaleString()} recent msgs
+            </div>
+          </div>
+          <div className="dm-sub-panel" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', fontSize: '12px', marginBottom: '6px' }}>
+            <span style={{ color: 'var(--chat-muted)' }}>{meName} longest wait</span>
+            <strong style={{ color: 'var(--chat-ink)' }}>{maxResponseTimeMe}</strong>
+          </div>
+          <div className="dm-sub-panel" style={{ padding: '8px 12px', display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+            <span style={{ color: 'var(--chat-muted)' }}>{partnerName} longest wait</span>
+            <strong style={{ color: 'var(--chat-ink)' }}>{maxResponseTimePartner}</strong>
+          </div>
+        </div>
+
+        <div className="dm-card">
+          <h4 className="dm-card-title">
+            <IconAward size={15} style={{ color: 'var(--chat-accent)' }} />
+            <span>Energy &amp; Shared Hashtags</span>
+          </h4>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+            <div className="dm-sub-panel" style={{ padding: '8px 10px', fontSize: '11.5px' }}>
+              <div style={{ color: 'var(--chat-muted)' }}>Exclamations (!)</div>
+              <strong style={{ color: 'var(--chat-ink)' }}>
+                {exclamationMe} / {exclamationPartner}
+              </strong>
+            </div>
+            <div className="dm-sub-panel" style={{ padding: '8px 10px', fontSize: '11.5px' }}>
+              <div style={{ color: 'var(--chat-muted)' }}>Links Shared</div>
+              <strong style={{ color: 'var(--chat-ink)' }}>
+                {linksMe} / {linksPartner}
+              </strong>
+            </div>
+          </div>
+          {editedCount > 0 && (
+            <div style={{ fontSize: '11px', color: 'var(--chat-muted)', marginBottom: '8px' }}>
+              Edited messages preserved: <strong style={{ color: 'var(--chat-ink)' }}>{editedCount}</strong>
+            </div>
+          )}
+          {topHashtags.length > 0 ? (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+              {topHashtags.slice(0, 6).map(([tag, count]) => (
+                <span key={tag} className="dm-meta-chip dm-meta-chip--match" style={{ padding: '3px 8px', fontSize: '11px' }}>
+                  #{tag} <span style={{ opacity: 0.72 }}>({count})</span>
+                </span>
+              ))}
+            </div>
+          ) : (
+            <div style={{ fontSize: '11.5px', color: 'var(--chat-muted)' }}>No hashtags detected in messages.</div>
+          )}
+        </div>
+      </div>
+
+      {/* Row 11: Writing Style & Longest Message, Reactions & Emoji Balance */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '14px' }}>
+        <div className="dm-card">
+          <h4 className="dm-card-title">
+            <IconBookOpen size={15} style={{ color: 'var(--chat-accent)' }} />
+            <span>Vocabulary &amp; Longest Message</span>
+          </h4>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+            <div className="dm-sub-panel" style={{ padding: '9px 11px' }}>
+              <div style={{ fontSize: '17px', fontWeight: 800, color: 'var(--chat-ink)' }}>
+                {uniqueWordsCount.toLocaleString()}
+              </div>
+              <div style={{ fontSize: '10.5px', color: 'var(--chat-muted)' }}>Unique Words</div>
+            </div>
+            <div className="dm-sub-panel" style={{ padding: '9px 11px' }}>
+              <div style={{ fontSize: '17px', fontWeight: 800, color: 'var(--chat-accent)' }}>
+                {lexicalRichnessPct}%
+              </div>
+              <div style={{ fontSize: '10.5px', color: 'var(--chat-muted)' }}>Vocabulary Variety</div>
+            </div>
+          </div>
+          {longestMsg && longestMsg.content && (
+            <div className="dm-sub-panel" style={{ padding: '9px 12px', fontSize: '12px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px', gap: '8px' }}>
+                <span style={{ color: 'var(--chat-muted)', fontSize: '11px' }}>
+                  Longest ({longestMsg.wordCount} words) · <strong style={{ color: 'var(--chat-ink)' }}>{longestMsg.sender}</strong>
+                </span>
+                {onJumpToMessage && longestMsg.id && (
+                  <button
+                    type="button"
+                    data-export-ignore="true"
+                    className="dm-jump-link"
+                    onClick={() => onJumpToMessage(longestMsg.id, longestMsg.formattedDate)}
+                  >
+                    <span>Jump</span>
+                    <IconArrowUpRight size={10} />
+                  </button>
+                )}
+              </div>
+              <div
+                style={{
+                  color: 'var(--chat-ink)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  fontSize: '12px'
+                }}
+              >
+                {longestMsg.content}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="dm-card">
+          <h4 className="dm-card-title">
+            <IconSmile size={15} style={{ color: 'var(--chat-accent)' }} />
+            <span>Reactions &amp; Emoji Balance</span>
+          </h4>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', marginBottom: '10px' }}>
+            <div className="dm-sub-panel" style={{ padding: '9px 11px' }}>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--chat-accent)' }}>
+                {emojiTotalMe.toLocaleString()}
+              </div>
+              <div style={{ fontSize: '10.5px', color: 'var(--chat-muted)' }}>{meName} emojis</div>
+            </div>
+            <div className="dm-sub-panel" style={{ padding: '9px 11px' }}>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--chat-ink)' }}>
+                {emojiTotalPartner.toLocaleString()}
+              </div>
+              <div style={{ fontSize: '10.5px', color: 'var(--chat-muted)' }}>{partnerName} emojis</div>
+            </div>
+          </div>
+          {[
+            { label: `${meName} reactions`, list: topReactionsMe },
+            { label: `${partnerName} reactions`, list: topReactionsPartner }
+          ].map((row) => (
+            <div key={row.label} style={{ marginBottom: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', fontSize: '11.5px' }}>
+              <span style={{ color: 'var(--chat-muted)' }}>{row.label}</span>
+              <span style={{ display: 'inline-flex', gap: '6px' }}>
+                {row.list.length > 0
+                  ? row.list.map(([emoji, count]) => (
+                      <span key={emoji} className="dm-meta-chip">
+                        {emoji} {count}
+                      </span>
+                    ))
+                  : <span style={{ color: 'var(--chat-muted)' }}>—</span>}
+              </span>
+            </div>
+          ))}
         </div>
       </div>
 

@@ -266,7 +266,7 @@ describe('App Integration Flows', () => {
     zipFile.arrayBuffer = async () => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 
     const { container } = renderApp({ initialDemo: false });
-    const handleInput = screen.getByLabelText(/Instagram @handle \(optional\)/i);
+    const handleInput = screen.getByLabelText(/Instagram @handles \(optional\)/i);
     fireEvent.change(handleInput, { target: { value: '@jordan.lee' } });
 
     const dropzone = screen.getByRole('button', { name: /Drop or select Instagram ZIP or JSON files/i });

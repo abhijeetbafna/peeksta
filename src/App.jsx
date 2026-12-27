@@ -420,6 +420,22 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
     });
   }, []);
 
+  const saveUserHandlesBatch = useCallback((nextMap) => {
+    const cleaned = {};
+    for (const [k, v] of Object.entries(nextMap || {})) {
+      const key = String(k || '').trim().toLowerCase();
+      const val = String(v || '').trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+      if (key && val) cleaned[key] = val;
+    }
+    setUserHandles(cleaned);
+    try {
+      localStorage.setItem('peeksta_user_handles', JSON.stringify(cleaned));
+    } catch {
+      // Ignore storage errors
+    }
+    showToast('Saved Instagram @handles.');
+  }, [showToast]);
+
   const saveHandleOverride = useCallback((threadKey, handle) => {
     if (!threadKey) return;
     const clean = String(handle || '').trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
@@ -436,30 +452,76 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
     });
   }, []);
 
-  const applyPartnerHandleToThreads = useCallback((threads, rawHandle) => {
-    const clean = String(rawHandle || '').trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
-    if (!clean || !threads.length) return;
-    setHandleOverrides((prev) => {
-      const next = { ...prev };
-      if (threads.length === 1) {
-        next[threads[0].threadKey] = clean;
+  const applyPartnerHandleToThreads = useCallback((threads, rawInput) => {
+    const raw = String(rawInput || '').trim();
+    if (!raw || !threads.length) return;
+
+    const tokens = raw
+      .split(/[,;\n]+/)
+      .map((s) => s.trim())
+      .filter(Boolean);
+
+    if (!tokens.length) return;
+
+    const cleanHandle = (v) => String(v || '').trim().replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
+    const mappedByName = {};
+    const mappedByThread = {};
+
+    const unassignedHandles = [];
+    for (const token of tokens) {
+      const pairMatch = token.match(/^([^:=]+)[:=]\s*(.+)$/);
+      if (pairMatch) {
+        const displayKey = pairMatch[1].trim().toLowerCase();
+        const h = cleanHandle(pairMatch[2]);
+        if (displayKey && h) {
+          mappedByName[displayKey] = h;
+        }
       } else {
-        const lower = clean;
-        const matched = threads.find((t) => {
-          const titleNorm = String(t.title || '').toLowerCase().replace(/[\s._-]+/g, '');
-          const handleNorm = lower.replace(/[\s._-]+/g, '');
-          return titleNorm && handleNorm && (titleNorm.includes(handleNorm) || handleNorm.includes(titleNorm));
-        });
-        if (matched) next[matched.threadKey] = clean;
-        else next[threads[0].threadKey] = clean;
+        const h = cleanHandle(token);
+        if (h) unassignedHandles.push(h);
       }
-      try {
-        localStorage.setItem('peeksta_handle_overrides', JSON.stringify(next));
-      } catch {
-        // Ignore storage errors
+    }
+
+    for (const h of unassignedHandles) {
+      const handleNorm = h.replace(/[\s._-]+/g, '');
+      const matched = threads.find((t) => {
+        const titleNorm = String(t.title || '').toLowerCase().replace(/[\s._-]+/g, '');
+        return titleNorm && handleNorm && (titleNorm.includes(handleNorm) || handleNorm.includes(titleNorm));
+      });
+      if (matched) {
+        mappedByThread[matched.threadKey] = h;
+      } else if (threads.length === 1 && Object.keys(mappedByThread).length === 0) {
+        mappedByThread[threads[0].threadKey] = h;
+      } else {
+        // Assign sequentially to any thread without an override yet
+        const nextUnmapped = threads.find((t) => !mappedByThread[t.threadKey]);
+        if (nextUnmapped) mappedByThread[nextUnmapped.threadKey] = h;
       }
-      return next;
-    });
+    }
+
+    if (Object.keys(mappedByThread).length > 0) {
+      setHandleOverrides((prev) => {
+        const next = { ...prev, ...mappedByThread };
+        try {
+          localStorage.setItem('peeksta_handle_overrides', JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+    }
+
+    if (Object.keys(mappedByName).length > 0) {
+      setUserHandles((prev) => {
+        const next = { ...prev, ...mappedByName };
+        try {
+          localStorage.setItem('peeksta_user_handles', JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+    }
   }, []);
 
   const loadDemoData = useCallback(() => {
@@ -1406,6 +1468,7 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
             onSaveHandleOverride={saveHandleOverride}
             userHandles={userHandles}
             onSaveUserHandle={saveUserHandle}
+            onSaveUserHandles={saveUserHandlesBatch}
             followingList={insights.following}
             followersList={insights.followers}
             closeFriendsList={insights.extraFiles?.close_friends?.items || []}
@@ -1528,6 +1591,8 @@ function App({ initialDemo = false, preloadedFile = null, onBackToLanding }) {
           insights.extraFiles?.blocked_accounts?.items ||
           []
         }
+        handleOverrides={handleOverrides}
+        userHandles={userHandles}
         onSelectThread={(threadKey) => {
           setSelectedChatThreadKey(threadKey);
           setShowInspectorModal(false);

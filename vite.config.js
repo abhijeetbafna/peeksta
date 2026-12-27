@@ -9,6 +9,84 @@ const instagramAvatarPlugin = () => ({
     const inFlight = new Map(); // handle -> Promise<{ buffer, contentType }>
 
     server.middlewares.use(async (req, res, next) => {
+      if (req.url && req.url.startsWith('/api/profile')) {
+        try {
+          const urlObj = new URL(req.url, 'http://localhost');
+          const username = urlObj.searchParams.get('username');
+          const handle = (username || '').toLowerCase().trim().replace(/^@/, '');
+          if (!handle || !/^[a-z0-9_.-]{1,30}$/.test(handle)) {
+            res.statusCode = 400;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Invalid username' }));
+            return;
+          }
+
+          const fetchRes = await fetch(`https://www.instagram.com/${encodeURIComponent(handle)}/`, {
+            headers: {
+              'User-Agent': 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)',
+              'Accept': 'text/html'
+            },
+            signal: AbortSignal.timeout(5000)
+          });
+
+          if (!fetchRes.ok) {
+            res.statusCode = 404;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(JSON.stringify({ error: 'Profile unavailable' }));
+            return;
+          }
+
+          const html = await fetchRes.text();
+          const getMeta = (prop) => {
+            const m1 = html.match(new RegExp(`property="${prop}"\\s+content="([^"]+)"`, 'i'));
+            const m2 = html.match(new RegExp(`content="([^"]+)"\\s+property="${prop}"`, 'i'));
+            const raw = (m1 && m1[1]) || (m2 && m2[1]) || '';
+            return raw
+              .replace(/&amp;/g, '&')
+              .replace(/&quot;/g, '"')
+              .replace(/&#x27;/g, "'")
+              .replace(/&lt;/g, '<')
+              .replace(/&gt;/g, '>')
+              .replace(/&#(\d+);/g, (_m, n) => String.fromCharCode(Number(n)));
+          };
+
+          const ogTitle = getMeta('og:title');
+          const ogDesc = getMeta('og:description');
+          const hasAvatar = Boolean(getMeta('og:image'));
+
+          const displayName = ogTitle
+            ? ogTitle.replace(/\s*\(@[^)]+\)\s*•.*$/i, '').replace(/\s*•\s*Instagram.*$/i, '').trim()
+            : '';
+
+          let followers = null;
+          let following = null;
+          let posts = null;
+          let bio = '';
+
+          if (ogDesc) {
+            const fMatch = ogDesc.match(/([\d.,]+[KMB]?)\s+Followers/i);
+            const gMatch = ogDesc.match(/([\d.,]+[KMB]?)\s+Following/i);
+            const pMatch = ogDesc.match(/([\d.,]+[KMB]?)\s+Posts/i);
+            if (fMatch) followers = fMatch[1];
+            if (gMatch) following = gMatch[1];
+            if (pMatch) posts = pMatch[1];
+
+            const bioMatch = ogDesc.match(/on Instagram:\s*"([\s\S]*)"\s*$/i);
+            if (bioMatch) bio = bioMatch[1].trim();
+          }
+
+          res.statusCode = 200;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Cache-Control', 'public, max-age=3600');
+          res.end(JSON.stringify({ handle, displayName, followers, following, posts, bio, hasAvatar }));
+          return;
+        } catch {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Profile fetch failed' }));
+          return;
+        }
+      }
       if (req.url && req.url.startsWith('/api/avatar')) {
         try {
           const urlObj = new URL(req.url, 'http://localhost');
